@@ -18,12 +18,12 @@ type GradeFilter = 'all' | 'MG' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS';
 type SortType = 'year-desc' | 'year-asc' | 'name';
 
 const GRADE_LOGO: Record<string, string> = {
-  MG: '/grades/mg.jpg',
-  HG: '/grades/hg.jpg',
-  RG: '/grades/rg.jpg',
-  'RE/100': '/grades/re.jpg',
-  FM: '/grades/fm.jpg',
-  FRS: '/grades/frs.jpg',
+  MG: `${import.meta.env.BASE_URL}grades/mg.jpg`,
+  HG: `${import.meta.env.BASE_URL}grades/hg.jpg`,
+  RG: `${import.meta.env.BASE_URL}grades/rg.jpg`,
+  'RE/100': `${import.meta.env.BASE_URL}grades/re.jpg`,
+  FM: `${import.meta.env.BASE_URL}grades/fm.jpg`,
+  FRS: `${import.meta.env.BASE_URL}grades/frs.jpg`,
 };
 
 const GRADE_LABEL: Record<string, string> = {
