@@ -26,7 +26,14 @@ export function normalizeCollection(raw?: Partial<CollectionData> | null): Colle
     purchaseDates: raw.purchaseDates && typeof raw.purchaseDates === 'object' ? { ...raw.purchaseDates } : {},
     purchasePlaces: raw.purchasePlaces && typeof raw.purchasePlaces === 'object' ? { ...raw.purchasePlaces } : {},
     purchasePrices: raw.purchasePrices && typeof raw.purchasePrices === 'object' ? { ...raw.purchasePrices } : {},
+    purchaseCurrencies:
+      raw.purchaseCurrencies && typeof raw.purchaseCurrencies === 'object'
+        ? { ...raw.purchaseCurrencies }
+        : {},
     hasDecals: raw.hasDecals && typeof raw.hasDecals === 'object' ? { ...raw.hasDecals } : {},
+    kitOverrides: raw.kitOverrides && typeof raw.kitOverrides === 'object' ? { ...raw.kitOverrides } : {},
+    customKits: Array.isArray(raw.customKits) ? [...raw.customKits] : [],
+    hkdPerRmb: typeof raw.hkdPerRmb === 'number' && raw.hkdPerRmb > 0 ? raw.hkdPerRmb : 1.08,
     updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   };
 }
@@ -43,7 +50,10 @@ export function hasCollectionContent(data: CollectionData): boolean {
     Object.keys(data.purchaseDates).length > 0 ||
     Object.keys(data.purchasePlaces).length > 0 ||
     Object.keys(data.purchasePrices).length > 0 ||
-    Object.keys(data.hasDecals).length > 0
+    Object.keys(data.purchaseCurrencies).length > 0 ||
+    Object.keys(data.hasDecals).length > 0 ||
+    Object.keys(data.kitOverrides).length > 0 ||
+    data.customKits.length > 0
   );
 }
 
@@ -114,7 +124,14 @@ export function mergeWithGuest(base: CollectionData, guest: CollectionData): Col
     purchaseDates: { ...base.purchaseDates, ...guest.purchaseDates },
     purchasePlaces: { ...base.purchasePlaces, ...guest.purchasePlaces },
     purchasePrices: { ...base.purchasePrices, ...guest.purchasePrices },
+    purchaseCurrencies: { ...base.purchaseCurrencies, ...guest.purchaseCurrencies },
     hasDecals: { ...base.hasDecals, ...guest.hasDecals },
+    kitOverrides: { ...base.kitOverrides, ...guest.kitOverrides },
+    customKits: [
+      ...base.customKits,
+      ...guest.customKits.filter((gk) => !base.customKits.some((bk) => bk.id === gk.id)),
+    ],
+    hkdPerRmb: base.hkdPerRmb || guest.hkdPerRmb || 1.08,
     updatedAt: Math.max(base.updatedAt || 0, guest.updatedAt || 0, Date.now()),
   };
 }

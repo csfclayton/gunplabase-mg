@@ -1,4 +1,5 @@
 export type ReleaseChannel = 'regular' | 'pb' | 'gundam_base' | 'other_limited';
+export type CurrencyType = 'HKD' | 'RMB';
 
 export interface Kit {
   id: string;
@@ -14,7 +15,7 @@ export interface Kit {
   year: number;
   priceYen: number;
   tags: string[];
-  grade: 'MG' | 'RG' | 'HG' | string;
+  grade: 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | string;
   brand?: string;
   releaseDate?: string;
   channel?: ReleaseChannel;
@@ -31,7 +32,11 @@ export interface CollectionData {
   purchaseDates: Record<string, string>;
   purchasePlaces: Record<string, string>;
   purchasePrices: Record<string, number>;
+  purchaseCurrencies: Record<string, CurrencyType>;
   hasDecals: Record<string, boolean>;
+  kitOverrides: Record<string, Partial<Kit>>;
+  customKits: Kit[];
+  hkdPerRmb: number;
   updatedAt?: number;
 }
 
@@ -46,6 +51,10 @@ export const emptyCollection = (): CollectionData => ({
   purchaseDates: {},
   purchasePlaces: {},
   purchasePrices: {},
+  purchaseCurrencies: {},
   hasDecals: {},
+  kitOverrides: {},
+  customKits: [],
+  hkdPerRmb: 1.08,
   updatedAt: 0,
 });

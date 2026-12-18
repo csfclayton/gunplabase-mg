@@ -8,91 +8,45 @@ import {
   loginWithGoogle,
 } from './auth';
 import { loadLocal, normalizeCollection, saveAndSync } from './sync';
-import type { CollectionData, Kit, ReleaseChannel } from './types';
-import { kits } from './data/kits';
+import type { CollectionData, CurrencyType, Kit, ReleaseChannel } from './types';
+import { kits as baseKits } from './data/kits';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from './data/releaseChannel';
+import {
+  ChannelBadge,
+  GRADE_LABEL,
+  GRADE_LOGO,
+  GradeBadge,
+  SeriesLogo,
+} from './components/Badges';
+import { KitModal } from './components/KitModal';
+import { Dashboard } from './components/Dashboard';
 import './App.css';
 
-type FilterType = 'all' | 'owned' | 'built' | 'wishlist';
-type GradeFilter = 'all' | 'MG' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS';
+type FilterType = 'all' | 'owned' | 'built' | 'backlog' | 'wishlist';
+type GradeFilter = 'all' | 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS';
 type ChannelFilter = 'all' | ReleaseChannel;
-type SortType = 'year-desc' | 'year-asc' | 'name';
+type SortType = 'year-desc' | 'year-asc' | 'name' | 'price-desc';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+type ViewTab = 'catalog' | 'dashboard';
 
-const GRADE_LOGO: Record<string, string> = {
-  MG: `${import.meta.env.BASE_URL}grades/mg.jpg`,
-  HG: `${import.meta.env.BASE_URL}grades/hg.jpg`,
-  RG: `${import.meta.env.BASE_URL}grades/rg.jpg`,
-  'RE/100': `${import.meta.env.BASE_URL}grades/re.jpg`,
-  FM: `${import.meta.env.BASE_URL}grades/fm.jpg`,
-  FRS: `${import.meta.env.BASE_URL}grades/frs.jpg`,
-};
-
-const GRADE_LABEL: Record<string, string> = {
-  MG: 'MG',
-  RG: 'RG',
-  HG: 'HG',
-  'RE/100': 'RE/100',
-  FM: 'Full Mech',
-  FRS: 'Figure-rise',
-};
-
-function GradeBadge({ grade, height = 20 }: { grade: string; height?: number }) {
-  const src = GRADE_LOGO[grade];
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={grade}
-        style={{
-          height,
-          width: 'auto',
-          maxWidth: 90,
-          objectFit: 'contain',
-          display: 'block',
-          borderRadius: 3,
-          background: 'rgba(0,0,0,0.35)',
-          padding: '2px 4px',
-        }}
-      />
-    );
-  }
-  return (
-    <span
-      style={{
-        fontSize: 10,
-        fontWeight: 700,
-        padding: '2px 6px',
-        borderRadius: 4,
-        background: '#475569',
-        color: 'white',
-      }}
-    >
-      {GRADE_LABEL[grade] || grade}
-    </span>
-  );
-}
-
-function ChannelBadge({ channel, full = false }: { channel: ReleaseChannel; full?: boolean }) {
-  const meta = CHANNEL_META[channel];
-  return (
-    <span
-      style={{
-        fontSize: 10,
-        fontWeight: 700,
-        lineHeight: 1.2,
-        padding: '2px 6px',
-        borderRadius: 4,
-        background: meta.bg,
-        color: meta.color,
-        border: `1px solid ${meta.border}`,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {full ? meta.label : meta.shortLabel}
-    </span>
-  );
-}
+const emptyNewKit = (): Kit => ({
+  id: `custom-${Date.now()}`,
+  code: '',
+  nameEn: '',
+  nameZh: '',
+  nameJp: '',
+  imgSrc: '',
+  imgHigh: '',
+  series: '',
+  seriesZh: '',
+  year: new Date().getFullYear(),
+  priceYen: 0,
+  tags: [],
+  grade: 'MG',
+  brand: 'MG',
+  releaseDate: '',
+  channel: 'regular',
+});
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -110,6 +64,9 @@ function App() {
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
+  const [viewTab, setViewTab] = useState<ViewTab>('catalog');
+  const [editMode, setEditMode] = useState(false);
+
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all');
@@ -118,8 +75,7 @@ function App() {
   const [sort, setSort] = useState<SortType>('year-desc');
 
   const [selectedKit, setSelectedKit] = useState<Kit | null>(null);
-  const [noteText, setNoteText] = useState('');
-  const [rating, setRating] = useState(0);
+  const [creatingCustomKit, setCreatingCustomKit] = useState<Kit | null>(null);
 
   useEffect(() => {
     const unsubscribe = initAuthListener((u, syncResult) => {
@@ -144,6 +100,23 @@ function App() {
     });
     return () => unsubscribe();
   }, []);
+
+  const kits = useMemo(() => {
+    const overriddenBase = baseKits.map((k) => {
+      const ov = collection.kitOverrides[k.id];
+      if (!ov) return k;
+      const merged: Kit = { ...k, ...ov };
+      if (!ov.channel) {
+        merged.channel = getReleaseChannel({ ...merged, channel: undefined });
+      }
+      return merged;
+    });
+    const custom = (collection.customKits || []).map((k) => ({
+      ...k,
+      channel: k.channel || getReleaseChannel(k),
+    }));
+    return [...custom, ...overriddenBase];
+  }, [collection.kitOverrides, collection.customKits]);
 
   const handleLogout = async () => {
     await logout();
@@ -218,51 +191,170 @@ function App() {
     await commitCollection((prev) => prev);
   };
 
-  const openKitModal = (kit: Kit) => {
-    setSelectedKit(kit);
-    setNoteText(collectionRef.current.notes[kit.id] || '');
-    setRating(collectionRef.current.ratings[kit.id] || 0);
-  };
-
   const toggleStatus = async (kitId: string, field: 'owned' | 'built' | 'wishlist') => {
     await commitCollection((prev) => {
-      const arr = [...(prev[field] || [])];
-      const idx = arr.indexOf(kitId);
-      if (idx >= 0) arr.splice(idx, 1);
-      else arr.push(kitId);
-      return { ...prev, [field]: arr };
+      const owned = [...(prev.owned || [])];
+      const built = [...(prev.built || [])];
+      const wishlist = [...(prev.wishlist || [])];
+
+      if (field === 'built') {
+        const idx = built.indexOf(kitId);
+        if (idx >= 0) {
+          built.splice(idx, 1);
+        } else {
+          built.push(kitId);
+          // Choosing "完成" automatically checks "擁有"
+          if (!owned.includes(kitId)) owned.push(kitId);
+        }
+        return { ...prev, owned, built };
+      }
+
+      if (field === 'owned') {
+        const idx = owned.indexOf(kitId);
+        if (idx >= 0) {
+          owned.splice(idx, 1);
+          const bIdx = built.indexOf(kitId);
+          if (bIdx >= 0) built.splice(bIdx, 1);
+        } else {
+          owned.push(kitId);
+        }
+        return { ...prev, owned, built };
+      }
+
+      const idx = wishlist.indexOf(kitId);
+      if (idx >= 0) wishlist.splice(idx, 1);
+      else wishlist.push(kitId);
+      return { ...prev, wishlist };
     });
   };
 
-  const saveNoteAndRating = async () => {
-    if (!selectedKit) return;
-    const kitId = selectedKit.id;
-    const trimmedNote = noteText.trim();
-    const nextRating = rating;
-    setSelectedKit(null);
+  const handleSavePersonalRecord = async (
+    kitId: string,
+    record: {
+      note: string;
+      rating: number;
+      purchaseDate: string;
+      purchasePlace: string;
+      purchasePrice: number | null;
+      purchaseCurrency: CurrencyType;
+      builtDate: string;
+      hasDecals: boolean;
+    },
+  ) => {
     await commitCollection((prev) => {
       const notes = { ...prev.notes };
       const ratings = { ...prev.ratings };
-      if (trimmedNote) notes[kitId] = trimmedNote;
+      const purchaseDates = { ...prev.purchaseDates };
+      const purchasePlaces = { ...prev.purchasePlaces };
+      const purchasePrices = { ...prev.purchasePrices };
+      const purchaseCurrencies = { ...prev.purchaseCurrencies };
+      const builtDates = { ...prev.builtDates };
+      const hasDecals = { ...prev.hasDecals };
+
+      if (record.note.trim()) notes[kitId] = record.note.trim();
       else delete notes[kitId];
-      if (nextRating > 0) ratings[kitId] = nextRating;
+
+      if (record.rating > 0) ratings[kitId] = record.rating;
       else delete ratings[kitId];
-      return { ...prev, notes, ratings };
+
+      if (record.purchaseDate) purchaseDates[kitId] = record.purchaseDate;
+      else delete purchaseDates[kitId];
+
+      if (record.purchasePlace) purchasePlaces[kitId] = record.purchasePlace;
+      else delete purchasePlaces[kitId];
+
+      if (record.purchasePrice !== null) {
+        purchasePrices[kitId] = record.purchasePrice;
+        purchaseCurrencies[kitId] = record.purchaseCurrency;
+      } else {
+        delete purchasePrices[kitId];
+        delete purchaseCurrencies[kitId];
+      }
+
+      if (record.builtDate) builtDates[kitId] = record.builtDate;
+      else delete builtDates[kitId];
+
+      if (record.hasDecals) hasDecals[kitId] = true;
+      else delete hasDecals[kitId];
+
+      return {
+        ...prev,
+        notes,
+        ratings,
+        purchaseDates,
+        purchasePlaces,
+        purchasePrices,
+        purchaseCurrencies,
+        builtDates,
+        hasDecals,
+      };
     });
+  };
+
+  const handleSaveKitParams = async (kitId: string, updated: Kit, isNewCustom: boolean) => {
+    await commitCollection((prev) => {
+      if (isNewCustom) {
+        return {
+          ...prev,
+          customKits: [updated, ...(prev.customKits || [])],
+        };
+      }
+      const isExistingCustom = (prev.customKits || []).some((k) => k.id === kitId);
+      if (isExistingCustom) {
+        return {
+          ...prev,
+          customKits: (prev.customKits || []).map((k) => (k.id === kitId ? updated : k)),
+        };
+      }
+      return {
+        ...prev,
+        kitOverrides: {
+          ...prev.kitOverrides,
+          [kitId]: updated,
+        },
+      };
+    });
+    if (!isNewCustom) {
+      setSelectedKit(updated);
+    }
+  };
+
+  const handleResetKitParams = async (kitId: string) => {
+    const base = baseKits.find((k) => k.id === kitId) || null;
+    await commitCollection((prev) => {
+      const nextOverrides = { ...prev.kitOverrides };
+      delete nextOverrides[kitId];
+      return { ...prev, kitOverrides: nextOverrides };
+    });
+    if (base) setSelectedKit(base);
   };
 
   const seriesList = useMemo(() => {
     const set = new Set(kits.map((k) => k.seriesZh || k.series).filter(Boolean));
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
-  }, []);
+  }, [kits]);
+
+  const selectedSeriesRaw = useMemo(() => {
+    if (seriesFilter === 'all') return undefined;
+    return kits.find((k) => (k.seriesZh || k.series) === seriesFilter)?.series;
+  }, [kits, seriesFilter]);
 
   const gradeCounts = useMemo(() => {
-    const c: Record<string, number> = { MG: 0, RG: 0, HG: 0, 'RE/100': 0, FM: 0, FRS: 0 };
+    const c: Record<string, number> = {
+      MG: 0,
+      MGEX: 0,
+      MGSD: 0,
+      RG: 0,
+      HG: 0,
+      'RE/100': 0,
+      FM: 0,
+      FRS: 0,
+    };
     kits.forEach((k) => {
       if (c[k.grade] !== undefined) c[k.grade]++;
     });
     return c;
-  }, []);
+  }, [kits]);
 
   const channelCounts = useMemo(() => {
     const c: Record<ReleaseChannel, number> = {
@@ -275,7 +367,12 @@ function App() {
       c[getReleaseChannel(k)]++;
     });
     return c;
-  }, []);
+  }, [kits]);
+
+  const backlogCount = useMemo(
+    () => collection.owned.filter((id) => !collection.built.includes(id)).length,
+    [collection.owned, collection.built],
+  );
 
   const filteredKits = useMemo(() => {
     let result = kits.filter((kit) => {
@@ -296,6 +393,7 @@ function App() {
       if (seriesFilter !== 'all' && (kit.seriesZh || kit.series) !== seriesFilter) return false;
       if (filter === 'owned') return collection.owned.includes(kit.id);
       if (filter === 'built') return collection.built.includes(kit.id);
+      if (filter === 'backlog') return collection.owned.includes(kit.id) && !collection.built.includes(kit.id);
       if (filter === 'wishlist') return collection.wishlist.includes(kit.id);
       return true;
     });
@@ -303,12 +401,13 @@ function App() {
     result = [...result].sort((a, b) => {
       if (sort === 'year-desc') return (b.year || 0) - (a.year || 0);
       if (sort === 'year-asc') return (a.year || 0) - (b.year || 0);
+      if (sort === 'price-desc') return (b.priceYen || 0) - (a.priceYen || 0);
       if (sort === 'name') return (a.nameZh || a.nameEn).localeCompare(b.nameZh || b.nameEn, 'ja');
       return 0;
     });
 
     return result;
-  }, [search, filter, gradeFilter, channelFilter, seriesFilter, sort, collection]);
+  }, [kits, search, filter, gradeFilter, channelFilter, seriesFilter, sort, collection]);
 
   if (loading) {
     return (
@@ -318,18 +417,93 @@ function App() {
     );
   }
 
+  const activeModalKit = creatingCustomKit || selectedKit;
+
   return (
     <div style={{ minHeight: '100vh', background: '#020617', color: '#f1f5f9' }}>
       {/* Header */}
       <header style={{ borderBottom: '1px solid #1e293b', background: 'rgba(15,23,42,0.92)', position: 'sticky', top: 0, zIndex: 50, backdropFilter: 'blur(10px)' }}>
-        <div style={{ maxWidth: '90rem', margin: '0 auto', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ maxWidth: '90rem', margin: '0 auto', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(6,182,212,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22d3ee', fontWeight: 700, fontSize: 14 }}>GB</div>
             <div>
               <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>GunplaBase</h1>
-              <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>MG · RG · HG · RE/100 · FM · FRS</p>
+              <p style={{ margin: 0, fontSize: 11, color: '#94a3b8' }}>MG · MGEX · MGSD · RG · HG · RE/100 · FM · FRS</p>
             </div>
           </div>
+
+          {/* Center nav & Edit Mode */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setViewTab('catalog')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+                background: viewTab === 'catalog' ? '#0891b2' : '#1e293b',
+                color: viewTab === 'catalog' ? 'white' : '#94a3b8',
+              }}
+            >
+              模型圖鑑
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewTab('dashboard')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+                background: viewTab === 'dashboard' ? '#0891b2' : '#1e293b',
+                color: viewTab === 'dashboard' ? 'white' : '#94a3b8',
+              }}
+            >
+              入手分析 Dashboard
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: editMode ? '1px solid #fbbf24' : '1px solid #334155',
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+                background: editMode ? 'rgba(245,158,11,0.2)' : '#1e293b',
+                color: editMode ? '#fde68a' : '#cbd5e1',
+              }}
+            >
+              {editMode ? '✎ 編輯模式：開' : '✎ 編輯模式'}
+            </button>
+
+            {editMode && (
+              <button
+                type="button"
+                onClick={() => setCreatingCustomKit(emptyNewKit())}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #22d3ee',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: 'rgba(6,182,212,0.18)',
+                  color: '#67e8f9',
+                }}
+              >
+                + 新增模型
+              </button>
+            )}
+          </div>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {user ? (
               <>
@@ -356,6 +530,11 @@ function App() {
             )}
           </div>
         </div>
+        {editMode && (
+          <div style={{ background: 'rgba(245,158,11,0.14)', borderTop: '1px solid rgba(245,158,11,0.35)', padding: '5px 16px', fontSize: 12, color: '#fde68a', textAlign: 'center' }}>
+            編輯模式已開啟：點擊任何模型卡可直接修改該模型所有參數，亦可按「+ 新增模型」自行加入。
+          </div>
+        )}
         {user && syncStatus === 'error' && syncError && (
           <div style={{ background: 'rgba(127,29,29,0.55)', borderTop: '1px solid rgba(239,68,68,0.35)', padding: '6px 16px', fontSize: 12, color: '#fecaca', textAlign: 'center' }}>
             雲端儲存失敗（已暫存於本機）：{syncError}
@@ -394,246 +573,304 @@ function App() {
         </div>
       )}
 
-      {/* Detail Modal */}
-      {selectedKit && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 16 }} onClick={() => setSelectedKit(null)}>
-          <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 16, padding: 24, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', gap: 16, marginBottom: 20 }}>
-              <img src={selectedKit.imgHigh || selectedKit.imgSrc} alt={selectedKit.nameZh} style={{ width: 120, height: 120, objectFit: 'contain', borderRadius: 10, background: '#1e293b' }} />
-              <div style={{ flex: 1 }}>
-                <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <GradeBadge grade={selectedKit.grade} height={28} />
-                  <ChannelBadge channel={getReleaseChannel(selectedKit)} full />
-                </div>
-                <p style={{ margin: '0 0 4px', fontSize: 12, color: '#64748b' }}>
-                  {selectedKit.code} · {selectedKit.releaseDate || selectedKit.year || '—'}
-                </p>
-                <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }}>{selectedKit.nameZh || selectedKit.nameJp}</h2>
-                <p style={{ margin: '0 0 4px', fontSize: 13, color: '#94a3b8' }}>{selectedKit.nameEn}</p>
-                <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>{selectedKit.seriesZh || selectedKit.series}</p>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <p style={{ margin: '0 0 8px', fontSize: 13, color: '#94a3b8' }}>評分</p>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button key={star} onClick={() => setRating(star === rating ? 0 : star)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 24, color: star <= rating ? '#fbbf24' : '#334155' }}>★</button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ marginBottom: 20 }}>
-              <p style={{ margin: '0 0 8px', fontSize: 13, color: '#94a3b8' }}>備註</p>
-              <textarea value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="組裝心得、購買資訊..." rows={3} style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 14, resize: 'vertical', boxSizing: 'border-box' }} />
-            </div>
-
-            <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-              <button onClick={() => toggleStatus(selectedKit.id, 'owned')} style={{ flex: 1, padding: 10, borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, background: collection.owned.includes(selectedKit.id) ? '#0891b2' : '#1e293b', color: collection.owned.includes(selectedKit.id) ? 'white' : '#94a3b8' }}>
-                {collection.owned.includes(selectedKit.id) ? '✓ 已擁有' : '擁有'}
-              </button>
-              <button onClick={() => toggleStatus(selectedKit.id, 'built')} style={{ flex: 1, padding: 10, borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, background: collection.built.includes(selectedKit.id) ? '#10b981' : '#1e293b', color: collection.built.includes(selectedKit.id) ? 'white' : '#94a3b8' }}>
-                {collection.built.includes(selectedKit.id) ? '✓ 已完成' : '完成'}
-              </button>
-              <button onClick={() => toggleStatus(selectedKit.id, 'wishlist')} style={{ flex: 1, padding: 10, borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, background: collection.wishlist.includes(selectedKit.id) ? '#f59e0b' : '#1e293b', color: collection.wishlist.includes(selectedKit.id) ? 'white' : '#94a3b8' }}>
-                {collection.wishlist.includes(selectedKit.id) ? '✓ 想要' : '想要'}
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={saveNoteAndRating} style={{ flex: 1, padding: 12, borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 500, background: '#0891b2', color: 'white' }}>儲存</button>
-              <button onClick={() => setSelectedKit(null)} style={{ padding: '12px 20px', borderRadius: 8, border: '1px solid #334155', cursor: 'pointer', fontSize: 14, background: 'transparent', color: '#94a3b8' }}>關閉</button>
-            </div>
-          </div>
-        </div>
+      {/* Detail / Edit Modal */}
+      {activeModalKit && (
+        <KitModal
+          key={`${activeModalKit.id}-${editMode ? 'edit' : 'view'}`}
+          kit={activeModalKit}
+          isNewCustom={Boolean(creatingCustomKit)}
+          initialEditMode={editMode}
+          hasOverride={Boolean(collection.kitOverrides[activeModalKit.id])}
+          collection={collection}
+          onClose={() => {
+            setSelectedKit(null);
+            setCreatingCustomKit(null);
+          }}
+          onToggleStatus={toggleStatus}
+          onSavePersonalRecord={handleSavePersonalRecord}
+          onSaveKitParams={handleSaveKitParams}
+          onResetKitParams={handleResetKitParams}
+        />
       )}
 
       <main style={{ maxWidth: '90rem', margin: '0 auto', padding: '20px 16px' }}>
-        {/* Stats */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 8, marginBottom: 16 }}>
-          {[
-            { label: '全部', value: kits.length },
-            { label: 'MG', value: gradeCounts.MG },
-            { label: 'RG', value: gradeCounts.RG },
-            { label: 'HG', value: gradeCounts.HG },
-            { label: 'RE/100', value: gradeCounts['RE/100'] },
-            { label: 'FM', value: gradeCounts.FM },
-            { label: 'FRS', value: gradeCounts.FRS },
-            { label: '已擁有', value: collection.owned.length },
-            { label: '已完成', value: collection.built.length },
-            { label: '願望', value: collection.wishlist.length },
-          ].map((s) => (
-            <div key={s.label} style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid #1e293b', borderRadius: 10, padding: 10 }}>
-              <p style={{ fontSize: 10, color: '#94a3b8', margin: '0 0 2px' }}>{s.label}</p>
-              <p style={{ fontSize: 16, fontWeight: 700, color: '#22d3ee', margin: 0 }}>{s.value}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Search / series / sort */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-          <input
-            type="text"
-            placeholder="搜尋名稱、系列、編號..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: 1, minWidth: 160, padding: '8px 12px', borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 13 }}
-          />
-          <select value={seriesFilter} onChange={(e) => setSeriesFilter(e.target.value)} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 13, maxWidth: 180 }}>
-            <option value="all">全部系列</option>
-            {seriesList.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as SortType)} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 13 }}>
-            <option value="year-desc">年份新→舊</option>
-            <option value="year-asc">年份舊→新</option>
-            <option value="name">名稱</option>
-          </select>
-        </div>
-
-        {/* Grade filter */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-          {(['all', 'MG', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const).map((g) => (
-            <button
-              key={g}
-              onClick={() => setGradeFilter(g)}
-              style={{
-                padding: '5px 10px',
-                borderRadius: 8,
-                border: gradeFilter === g ? '1px solid #64748b' : '1px solid transparent',
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                background: gradeFilter === g ? '#1e293b' : '#0f172a',
-                color: gradeFilter === g ? '#f1f5f9' : '#94a3b8',
-              }}
-            >
-              {g !== 'all' && GRADE_LOGO[g] && (
-                <img src={GRADE_LOGO[g]} alt={g} style={{ height: 14, width: 'auto', maxWidth: 56, objectFit: 'contain' }} />
-              )}
-              {g === 'all' ? '全部' : GRADE_LABEL[g] || g}
-            </button>
-          ))}
-        </div>
-
-        {/* Channel filter */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-          <button
-            onClick={() => setChannelFilter('all')}
-            style={{
-              padding: '5px 10px',
-              borderRadius: 8,
-              border: channelFilter === 'all' ? '1px solid #64748b' : '1px solid transparent',
-              cursor: 'pointer',
-              fontSize: 12,
-              fontWeight: 600,
-              background: channelFilter === 'all' ? '#1e293b' : '#0f172a',
-              color: channelFilter === 'all' ? '#f1f5f9' : '#94a3b8',
+        {viewTab === 'dashboard' ? (
+          <Dashboard
+            kits={kits}
+            collection={collection}
+            onUpdateExchangeRate={(rate) => {
+              void commitCollection((prev) => ({ ...prev, hkdPerRmb: rate }));
             }}
-          >
-            全部途徑
-          </button>
-          {RELEASE_CHANNELS.map((ch) => {
-            const meta = CHANNEL_META[ch];
-            const active = channelFilter === ch;
-            return (
+            onSelectKit={(kit) => setSelectedKit(kit)}
+          />
+        ) : (
+          <>
+            {/* Stats */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 8, marginBottom: 16 }}>
+              {[
+                { label: '全部', value: kits.length, color: '#22d3ee' },
+                { label: 'MG', value: gradeCounts.MG, color: '#22d3ee' },
+                { label: 'MGEX', value: gradeCounts.MGEX, color: '#fbbf24' },
+                { label: 'MGSD', value: gradeCounts.MGSD, color: '#38bdf8' },
+                { label: 'RG', value: gradeCounts.RG, color: '#22d3ee' },
+                { label: 'HG', value: gradeCounts.HG, color: '#22d3ee' },
+                { label: 'RE/100', value: gradeCounts['RE/100'], color: '#22d3ee' },
+                { label: 'FM', value: gradeCounts.FM, color: '#22d3ee' },
+                { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee' },
+                { label: '已擁有', value: collection.owned.length, color: '#38bdf8' },
+                { label: '已完成', value: collection.built.length, color: '#34d399' },
+                { label: '山積', value: backlogCount, color: '#fb7185' },
+                { label: '願望', value: collection.wishlist.length, color: '#fbbf24' },
+              ].map((s) => (
+                <div key={s.label} style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid #1e293b', borderRadius: 10, padding: 10 }}>
+                  <p style={{ fontSize: 10, color: '#94a3b8', margin: '0 0 2px' }}>{s.label}</p>
+                  <p style={{ fontSize: 16, fontWeight: 700, color: s.color, margin: 0 }}>{s.value}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Search / series / sort */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              <input
+                type="text"
+                placeholder="搜尋名稱、系列、編號..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ flex: 1, minWidth: 160, padding: '8px 12px', borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 13 }}
+              />
+              <select value={seriesFilter} onChange={(e) => setSeriesFilter(e.target.value)} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 13, maxWidth: 200 }}>
+                <option value="all">全部系列</option>
+                {seriesList.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortType)} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #334155', background: '#1e293b', color: '#f1f5f9', fontSize: 13 }}>
+                <option value="year-desc">年份新→舊</option>
+                <option value="year-asc">年份舊→新</option>
+                <option value="price-desc">官方價高→低</option>
+                <option value="name">名稱</option>
+              </select>
+            </div>
+
+            {/* Selected Series Logo Banner */}
+            {seriesFilter !== 'all' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12, padding: '10px 14px', borderRadius: 10, background: 'rgba(15,23,42,0.7)', border: '1px solid #1e293b' }}>
+                <SeriesLogo series={selectedSeriesRaw} seriesZh={seriesFilter} height={36} />
+                <div>
+                  <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{seriesFilter}</p>
+                  <p style={{ margin: 0, fontSize: 11, color: '#94a3b8' }}>系列篩選中 · 顯示 {filteredKits.length} 套</p>
+                </div>
+              </div>
+            )}
+
+            {/* Grade filter */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const).map((g) => (
+                <button
+                  key={g}
+                  onClick={() => setGradeFilter(g)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 8,
+                    border: gradeFilter === g ? '1px solid #64748b' : '1px solid transparent',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    background: gradeFilter === g ? '#1e293b' : '#0f172a',
+                    color: gradeFilter === g ? '#f1f5f9' : '#94a3b8',
+                  }}
+                >
+                  {g !== 'all' && GRADE_LOGO[g] && (
+                    <img src={GRADE_LOGO[g]} alt={g} style={{ height: 14, width: 'auto', maxWidth: 56, objectFit: 'contain' }} />
+                  )}
+                  {g === 'all' ? '全部' : GRADE_LABEL[g] || g}
+                </button>
+              ))}
+            </div>
+
+            {/* Channel filter */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
               <button
-                key={ch}
-                onClick={() => setChannelFilter(ch)}
+                onClick={() => setChannelFilter('all')}
                 style={{
                   padding: '5px 10px',
                   borderRadius: 8,
-                  border: active ? `1px solid ${meta.border}` : '1px solid transparent',
+                  border: channelFilter === 'all' ? '1px solid #64748b' : '1px solid transparent',
                   cursor: 'pointer',
                   fontSize: 12,
                   fontWeight: 600,
-                  background: active ? meta.bg : '#0f172a',
-                  color: active ? meta.color : '#94a3b8',
+                  background: channelFilter === 'all' ? '#1e293b' : '#0f172a',
+                  color: channelFilter === 'all' ? '#f1f5f9' : '#94a3b8',
                 }}
               >
-                {meta.label} ({channelCounts[ch]})
+                全部途徑
               </button>
-            );
-          })}
-        </div>
+              {RELEASE_CHANNELS.map((ch) => {
+                const meta = CHANNEL_META[ch];
+                const active = channelFilter === ch;
+                return (
+                  <button
+                    key={ch}
+                    onClick={() => setChannelFilter(ch)}
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: active ? `1px solid ${meta.border}` : '1px solid transparent',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: active ? meta.bg : '#0f172a',
+                      color: active ? meta.color : '#94a3b8',
+                    }}
+                  >
+                    {meta.label} ({channelCounts[ch]})
+                  </button>
+                );
+              })}
+            </div>
 
-        {/* Status filter */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-          {([['all', '全部'], ['owned', '已擁有'], ['built', '已完成'], ['wishlist', '願望']] as const).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setFilter(key)}
-              style={{
-                padding: '6px 12px',
-                borderRadius: 8,
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 500,
-                background: filter === key ? '#0891b2' : '#1e293b',
-                color: filter === key ? 'white' : '#94a3b8',
-              }}
-            >
-              {label}
-            </button>
-          ))}
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>顯示 {filteredKits.length} 套</span>
-        </div>
+            {/* Status filter */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+              {([
+                ['all', '全部', '#0891b2'],
+                ['owned', '已擁有', '#0891b2'],
+                ['built', '已完成', '#10b981'],
+                ['backlog', '山積', '#e11d48'],
+                ['wishlist', '願望', '#f59e0b'],
+              ] as const).map(([key, label, activeBg]) => (
+                <button
+                  key={key}
+                  onClick={() => setFilter(key)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    background: filter === key ? activeBg : '#1e293b',
+                    color: filter === key ? 'white' : '#94a3b8',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>顯示 {filteredKits.length} 套</span>
+            </div>
 
-        {/* Kit grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12 }}>
-          {filteredKits.map((kit) => {
-            const isOwned = collection.owned.includes(kit.id);
-            const isBuilt = collection.built.includes(kit.id);
-            const isWishlist = collection.wishlist.includes(kit.id);
-            const kitRating = collection.ratings[kit.id];
+            {/* Kit grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))', gap: 12 }}>
+              {filteredKits.map((kit) => {
+                const isOwned = collection.owned.includes(kit.id);
+                const isBuilt = collection.built.includes(kit.id);
+                const isBacklog = isOwned && !isBuilt;
+                const isWishlist = collection.wishlist.includes(kit.id);
+                const kitRating = collection.ratings[kit.id];
+                const boughtPrice = collection.purchasePrices[kit.id];
+                const boughtCur = collection.purchaseCurrencies[kit.id] || 'HKD';
 
-            return (
-              <div
-                key={kit.id}
-                style={{ background: 'rgba(15,23,42,0.75)', border: '1px solid #1e293b', borderRadius: 12, overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
-                onClick={() => openKitModal(kit)}
-              >
-                <div style={{ aspectRatio: '1', background: '#0f172a', overflow: 'hidden', position: 'relative' }}>
-                  <img
-                    src={kit.imgSrc}
-                    alt={kit.nameZh || kit.nameEn}
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                    loading="lazy"
-                    onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.3'; }}
-                  />
-                  <div style={{ position: 'absolute', top: 6, left: 6 }}>
-                    <GradeBadge grade={kit.grade} height={18} />
+                return (
+                  <div
+                    key={kit.id}
+                    style={{
+                      background: 'rgba(15,23,42,0.75)',
+                      border: editMode ? '1px solid rgba(251,191,36,0.45)' : '1px solid #1e293b',
+                      borderRadius: 12,
+                      overflow: 'hidden',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      cursor: 'pointer',
+                    }}
+                    onClick={() => setSelectedKit(kit)}
+                  >
+                    <div style={{ aspectRatio: '1', background: '#0f172a', overflow: 'hidden', position: 'relative' }}>
+                      <img
+                        src={kit.imgSrc}
+                        alt={kit.nameZh || kit.nameEn}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        loading="lazy"
+                        onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.3'; }}
+                      />
+                      <div style={{ position: 'absolute', top: 6, left: 6 }}>
+                        <GradeBadge grade={kit.grade} height={18} />
+                      </div>
+                      <div style={{ position: 'absolute', top: 6, right: 6 }}>
+                        <ChannelBadge channel={getReleaseChannel(kit)} />
+                      </div>
+                      {isBacklog && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: 6,
+                            left: 6,
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: 4,
+                            background: 'rgba(225, 29, 72, 0.9)',
+                            color: '#ffe4e6',
+                          }}
+                        >
+                          山積
+                        </div>
+                      )}
+                      {editMode && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: 6,
+                            right: 6,
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 6px',
+                            borderRadius: 4,
+                            background: 'rgba(245, 158, 11, 0.92)',
+                            color: '#0f172a',
+                          }}
+                        >
+                          ✎ 編輯
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ padding: 10, flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, color: '#64748b' }}>
+                        <span>{kit.year || '—'}</span>
+                        <span>{kit.priceYen > 0 ? `¥${kit.priceYen.toLocaleString()}` : ''}</span>
+                      </div>
+                      <h3 style={{ margin: 0, fontSize: 12, fontWeight: 600, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
+                        {kit.nameZh || kit.nameJp || kit.nameEn}
+                      </h3>
+                      {(kit.series || kit.seriesZh) && (
+                        <div style={{ marginTop: 2 }}>
+                          <SeriesLogo series={kit.series} seriesZh={kit.seriesZh} height={14} />
+                        </div>
+                      )}
+                      {boughtPrice !== undefined && (
+                        <p style={{ margin: 0, fontSize: 10, color: '#38bdf8' }}>
+                          入手：{boughtCur} {boughtPrice.toLocaleString()}
+                        </p>
+                      )}
+                      {kitRating > 0 && (
+                        <p style={{ margin: 0, fontSize: 11, color: '#fbbf24' }}>{'★'.repeat(kitRating)}</p>
+                      )}
+                      <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
+                        <button onClick={() => toggleStatus(kit.id, 'owned')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isOwned ? '#0891b2' : '#1e293b', color: isOwned ? 'white' : '#94a3b8' }}>{isOwned ? '✓' : '擁有'}</button>
+                        <button onClick={() => toggleStatus(kit.id, 'built')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isBuilt ? '#10b981' : '#1e293b', color: isBuilt ? 'white' : '#94a3b8' }}>{isBuilt ? '✓' : '完成'}</button>
+                        <button onClick={() => toggleStatus(kit.id, 'wishlist')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isWishlist ? '#f59e0b' : '#1e293b', color: isWishlist ? 'white' : '#94a3b8' }}>{isWishlist ? '✓' : '想要'}</button>
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ position: 'absolute', top: 6, right: 6 }}>
-                    <ChannelBadge channel={getReleaseChannel(kit)} />
-                  </div>
-                </div>
-                <div style={{ padding: 10, flex: 1, display: 'flex', flexDirection: 'column' }}>
-                  <p style={{ margin: '0 0 2px', fontSize: 10, color: '#64748b' }}>{kit.year || '—'}</p>
-                  <h3 style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 600, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }}>
-                    {kit.nameZh || kit.nameJp || kit.nameEn}
-                  </h3>
-                  {kitRating > 0 && (
-                    <p style={{ margin: '0 0 4px', fontSize: 11, color: '#fbbf24' }}>{'★'.repeat(kitRating)}</p>
-                  )}
-                  <div style={{ marginTop: 'auto', display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => toggleStatus(kit.id, 'owned')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isOwned ? '#0891b2' : '#1e293b', color: isOwned ? 'white' : '#94a3b8' }}>{isOwned ? '✓' : '擁有'}</button>
-                    <button onClick={() => toggleStatus(kit.id, 'built')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isBuilt ? '#10b981' : '#1e293b', color: isBuilt ? 'white' : '#94a3b8' }}>{isBuilt ? '✓' : '完成'}</button>
-                    <button onClick={() => toggleStatus(kit.id, 'wishlist')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isWishlist ? '#f59e0b' : '#1e293b', color: isWishlist ? 'white' : '#94a3b8' }}>{isWishlist ? '✓' : '想要'}</button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
 
-        {filteredKits.length === 0 && (
-          <p style={{ textAlign: 'center', color: '#64748b', marginTop: 48 }}>沒有符合條件的套件</p>
+            {filteredKits.length === 0 && (
+              <p style={{ textAlign: 'center', color: '#64748b', marginTop: 48 }}>沒有符合條件的套件</p>
+            )}
+          </>
         )}
       </main>
     </div>
