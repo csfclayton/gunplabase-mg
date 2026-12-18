@@ -1,3 +1,5 @@
+export type ReleaseChannel = 'regular' | 'pb' | 'gundam_base' | 'other_limited';
+
 export interface Kit {
   id: string;
   code: string;
@@ -15,6 +17,7 @@ export interface Kit {
   grade: 'MG' | 'RG' | 'HG' | string;
   brand?: string;
   releaseDate?: string;
+  channel?: ReleaseChannel;
 }
 
 export interface CollectionData {

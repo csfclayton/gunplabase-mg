@@ -8,12 +8,14 @@ import {
   loginWithGoogle,
 } from './auth';
 import { loadLocal, normalizeCollection, saveAndSync } from './sync';
-import type { CollectionData, Kit } from './types';
+import type { CollectionData, Kit, ReleaseChannel } from './types';
 import { kits } from './data/kits';
+import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from './data/releaseChannel';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'wishlist';
 type GradeFilter = 'all' | 'MG' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS';
+type ChannelFilter = 'all' | ReleaseChannel;
 type SortType = 'year-desc' | 'year-asc' | 'name';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -71,6 +73,27 @@ function GradeBadge({ grade, height = 20 }: { grade: string; height?: number }) 
   );
 }
 
+function ChannelBadge({ channel, full = false }: { channel: ReleaseChannel; full?: boolean }) {
+  const meta = CHANNEL_META[channel];
+  return (
+    <span
+      style={{
+        fontSize: 10,
+        fontWeight: 700,
+        lineHeight: 1.2,
+        padding: '2px 6px',
+        borderRadius: 4,
+        background: meta.bg,
+        color: meta.color,
+        border: `1px solid ${meta.border}`,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {full ? meta.label : meta.shortLabel}
+    </span>
+  );
+}
+
 function App() {
   const [user, setUser] = useState<User | null>(null);
   const currentUidRef = useRef<string | null>(null);
@@ -90,6 +113,7 @@ function App() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all');
+  const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
   const [seriesFilter, setSeriesFilter] = useState('all');
   const [sort, setSort] = useState<SortType>('year-desc');
 
@@ -240,6 +264,19 @@ function App() {
     return c;
   }, []);
 
+  const channelCounts = useMemo(() => {
+    const c: Record<ReleaseChannel, number> = {
+      regular: 0,
+      pb: 0,
+      gundam_base: 0,
+      other_limited: 0,
+    };
+    kits.forEach((k) => {
+      c[getReleaseChannel(k)]++;
+    });
+    return c;
+  }, []);
+
   const filteredKits = useMemo(() => {
     let result = kits.filter((kit) => {
       const q = search.toLowerCase();
@@ -255,6 +292,7 @@ function App() {
 
       if (!matchSearch) return false;
       if (gradeFilter !== 'all' && kit.grade !== gradeFilter) return false;
+      if (channelFilter !== 'all' && getReleaseChannel(kit) !== channelFilter) return false;
       if (seriesFilter !== 'all' && (kit.seriesZh || kit.series) !== seriesFilter) return false;
       if (filter === 'owned') return collection.owned.includes(kit.id);
       if (filter === 'built') return collection.built.includes(kit.id);
@@ -270,7 +308,7 @@ function App() {
     });
 
     return result;
-  }, [search, filter, gradeFilter, seriesFilter, sort, collection]);
+  }, [search, filter, gradeFilter, channelFilter, seriesFilter, sort, collection]);
 
   if (loading) {
     return (
@@ -363,10 +401,13 @@ function App() {
             <div style={{ display: 'flex', gap: 16, marginBottom: 20 }}>
               <img src={selectedKit.imgHigh || selectedKit.imgSrc} alt={selectedKit.nameZh} style={{ width: 120, height: 120, objectFit: 'contain', borderRadius: 10, background: '#1e293b' }} />
               <div style={{ flex: 1 }}>
-                <div style={{ marginBottom: 8 }}>
+                <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <GradeBadge grade={selectedKit.grade} height={28} />
+                  <ChannelBadge channel={getReleaseChannel(selectedKit)} full />
                 </div>
-                <p style={{ margin: '0 0 4px', fontSize: 12, color: '#64748b' }}>{selectedKit.code} · {selectedKit.year || '—'}</p>
+                <p style={{ margin: '0 0 4px', fontSize: 12, color: '#64748b' }}>
+                  {selectedKit.code} · {selectedKit.releaseDate || selectedKit.year || '—'}
+                </p>
                 <h2 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }}>{selectedKit.nameZh || selectedKit.nameJp}</h2>
                 <p style={{ margin: '0 0 4px', fontSize: 13, color: '#94a3b8' }}>{selectedKit.nameEn}</p>
                 <p style={{ margin: 0, fontSize: 13, color: '#64748b' }}>{selectedKit.seriesZh || selectedKit.series}</p>
@@ -479,6 +520,47 @@ function App() {
           ))}
         </div>
 
+        {/* Channel filter */}
+        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+          <button
+            onClick={() => setChannelFilter('all')}
+            style={{
+              padding: '5px 10px',
+              borderRadius: 8,
+              border: channelFilter === 'all' ? '1px solid #64748b' : '1px solid transparent',
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 600,
+              background: channelFilter === 'all' ? '#1e293b' : '#0f172a',
+              color: channelFilter === 'all' ? '#f1f5f9' : '#94a3b8',
+            }}
+          >
+            全部途徑
+          </button>
+          {RELEASE_CHANNELS.map((ch) => {
+            const meta = CHANNEL_META[ch];
+            const active = channelFilter === ch;
+            return (
+              <button
+                key={ch}
+                onClick={() => setChannelFilter(ch)}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 8,
+                  border: active ? `1px solid ${meta.border}` : '1px solid transparent',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  background: active ? meta.bg : '#0f172a',
+                  color: active ? meta.color : '#94a3b8',
+                }}
+              >
+                {meta.label} ({channelCounts[ch]})
+              </button>
+            );
+          })}
+        </div>
+
         {/* Status filter */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
           {([['all', '全部'], ['owned', '已擁有'], ['built', '已完成'], ['wishlist', '願望']] as const).map(([key, label]) => (
@@ -526,6 +608,9 @@ function App() {
                   />
                   <div style={{ position: 'absolute', top: 6, left: 6 }}>
                     <GradeBadge grade={kit.grade} height={18} />
+                  </div>
+                  <div style={{ position: 'absolute', top: 6, right: 6 }}>
+                    <ChannelBadge channel={getReleaseChannel(kit)} />
                   </div>
                 </div>
                 <div style={{ padding: 10, flex: 1, display: 'flex', flexDirection: 'column' }}>
