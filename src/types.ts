@@ -44,5 +44,5 @@ export const emptyCollection = (): CollectionData => ({
   purchasePlaces: {},
   purchasePrices: {},
   hasDecals: {},
-  updatedAt: Date.now(),
+  updatedAt: 0,
 });

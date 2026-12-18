@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import {
   initAuthListener,
@@ -7,15 +7,15 @@ import {
   registerWithEmail,
   loginWithGoogle,
 } from './auth';
-import { loadLocal, saveAndSync } from './sync';
+import { loadLocal, normalizeCollection, saveAndSync } from './sync';
 import type { CollectionData, Kit } from './types';
-import { emptyCollection } from './types';
 import { kits } from './data/kits';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'wishlist';
 type GradeFilter = 'all' | 'MG' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS';
 type SortType = 'year-desc' | 'year-asc' | 'name';
+type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 const GRADE_LOGO: Record<string, string> = {
   MG: `${import.meta.env.BASE_URL}grades/mg.jpg`,
@@ -73,8 +73,13 @@ function GradeBadge({ grade, height = 20 }: { grade: string; height?: number }) 
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [collection, setCollection] = useState<CollectionData>(emptyCollection());
+  const currentUidRef = useRef<string | null>(null);
+  const [collection, setCollection] = useState<CollectionData>(() => loadLocal(null));
+  const collectionRef = useRef<CollectionData>(collection);
+  const saveSeqRef = useRef(0);
   const [loading, setLoading] = useState(true);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [syncError, setSyncError] = useState('');
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -93,28 +98,38 @@ function App() {
   const [rating, setRating] = useState(0);
 
   useEffect(() => {
-    setCollection(loadLocal());
-    const unsubscribe = initAuthListener((u) => {
+    const unsubscribe = initAuthListener((u, syncResult) => {
+      currentUidRef.current = u?.uid ?? null;
       setUser(u);
       setLoading(false);
+      collectionRef.current = syncResult.data;
+      setCollection(syncResult.data);
       if (u) {
-        setCollection(loadLocal());
         setShowAuth(false);
+        if (syncResult.ok) {
+          setSyncStatus('synced');
+          setSyncError('');
+        } else {
+          setSyncStatus('error');
+          setSyncError(syncResult.error || '雲端同步失敗');
+        }
+      } else {
+        setSyncStatus('idle');
+        setSyncError('');
       }
     });
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (selectedKit) {
-      setNoteText(collection.notes[selectedKit.id] || '');
-      setRating(collection.ratings[selectedKit.id] || 0);
-    }
-  }, [selectedKit, collection]);
-
   const handleLogout = async () => {
     await logout();
+    const guestData = loadLocal(null);
+    currentUidRef.current = null;
+    collectionRef.current = guestData;
+    setCollection(guestData);
     setUser(null);
+    setSyncStatus('idle');
+    setSyncError('');
   };
 
   const handleEmailAuth = async (e: React.FormEvent) => {
@@ -124,8 +139,8 @@ function App() {
     try {
       if (authMode === 'login') await loginWithEmail(email, password);
       else await registerWithEmail(email, password);
-    } catch (err: any) {
-      setAuthError(err.message || '登入失敗');
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : '登入失敗');
     } finally {
       setAuthLoading(false);
     }
@@ -136,34 +151,80 @@ function App() {
     setAuthLoading(true);
     try {
       await loginWithGoogle();
-    } catch (err: any) {
-      setAuthError(err.message || 'Google 登入失敗');
+    } catch (err: unknown) {
+      setAuthError(err instanceof Error ? err.message : 'Google 登入失敗');
     } finally {
       setAuthLoading(false);
     }
   };
 
-  const toggleStatus = async (kitId: string, field: 'owned' | 'built' | 'wishlist') => {
-    const next = { ...collection };
-    const arr = [...(next[field] || [])];
-    const idx = arr.indexOf(kitId);
-    if (idx >= 0) arr.splice(idx, 1);
-    else arr.push(kitId);
-    next[field] = arr;
+  const commitCollection = async (updater: (prev: CollectionData) => CollectionData) => {
+    const next = normalizeCollection({
+      ...updater(collectionRef.current),
+      updatedAt: Date.now(),
+    });
+    collectionRef.current = next;
     setCollection(next);
-    await saveAndSync(next);
+
+    const targetUid = currentUidRef.current;
+    const seq = ++saveSeqRef.current;
+    if (targetUid) {
+      setSyncStatus('syncing');
+    }
+    const res = await saveAndSync(next, targetUid);
+    if (seq !== saveSeqRef.current || currentUidRef.current !== targetUid) return;
+
+    if (!targetUid) {
+      setSyncStatus('idle');
+      setSyncError('');
+      return;
+    }
+
+    if (res.ok) {
+      setSyncStatus('synced');
+      setSyncError('');
+    } else {
+      setSyncStatus('error');
+      setSyncError(res.error || '雲端同步失敗');
+    }
+  };
+
+  const retrySync = async () => {
+    if (!user) return;
+    await commitCollection((prev) => prev);
+  };
+
+  const openKitModal = (kit: Kit) => {
+    setSelectedKit(kit);
+    setNoteText(collectionRef.current.notes[kit.id] || '');
+    setRating(collectionRef.current.ratings[kit.id] || 0);
+  };
+
+  const toggleStatus = async (kitId: string, field: 'owned' | 'built' | 'wishlist') => {
+    await commitCollection((prev) => {
+      const arr = [...(prev[field] || [])];
+      const idx = arr.indexOf(kitId);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(kitId);
+      return { ...prev, [field]: arr };
+    });
   };
 
   const saveNoteAndRating = async () => {
     if (!selectedKit) return;
-    const next = { ...collection };
-    if (noteText.trim()) next.notes[selectedKit.id] = noteText.trim();
-    else delete next.notes[selectedKit.id];
-    if (rating > 0) next.ratings[selectedKit.id] = rating;
-    else delete next.ratings[selectedKit.id];
-    setCollection(next);
-    await saveAndSync(next);
+    const kitId = selectedKit.id;
+    const trimmedNote = noteText.trim();
+    const nextRating = rating;
     setSelectedKit(null);
+    await commitCollection((prev) => {
+      const notes = { ...prev.notes };
+      const ratings = { ...prev.ratings };
+      if (trimmedNote) notes[kitId] = trimmedNote;
+      else delete notes[kitId];
+      if (nextRating > 0) ratings[kitId] = nextRating;
+      else delete ratings[kitId];
+      return { ...prev, notes, ratings };
+    });
   };
 
   const seriesList = useMemo(() => {
@@ -231,9 +292,24 @@ function App() {
               <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>MG · RG · HG · RE/100 · FM · FRS</p>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {user ? (
               <>
+                {syncStatus === 'syncing' && (
+                  <span style={{ fontSize: 12, color: '#38bdf8' }}>同步中...</span>
+                )}
+                {syncStatus === 'synced' && (
+                  <span style={{ fontSize: 12, color: '#34d399' }}>✓ 已同步</span>
+                )}
+                {syncStatus === 'error' && (
+                  <button
+                    onClick={retrySync}
+                    title={syncError}
+                    style={{ padding: '4px 8px', fontSize: 12, borderRadius: 6, background: 'rgba(239,68,68,0.18)', color: '#fca5a5', border: '1px solid rgba(239,68,68,0.4)', cursor: 'pointer' }}
+                  >
+                    同步失敗・重試
+                  </button>
+                )}
                 <span style={{ fontSize: 13, color: '#cbd5e1' }}>{user.email || user.displayName}</span>
                 <button onClick={handleLogout} style={{ padding: '6px 12px', fontSize: 13, borderRadius: 8, background: '#1e293b', color: '#f1f5f9', border: 'none', cursor: 'pointer' }}>登出</button>
               </>
@@ -242,6 +318,11 @@ function App() {
             )}
           </div>
         </div>
+        {user && syncStatus === 'error' && syncError && (
+          <div style={{ background: 'rgba(127,29,29,0.55)', borderTop: '1px solid rgba(239,68,68,0.35)', padding: '6px 16px', fontSize: 12, color: '#fecaca', textAlign: 'center' }}>
+            雲端儲存失敗（已暫存於本機）：{syncError}
+          </div>
+        )}
       </header>
 
       {/* Auth Modal */}
@@ -433,7 +514,7 @@ function App() {
               <div
                 key={kit.id}
                 style={{ background: 'rgba(15,23,42,0.75)', border: '1px solid #1e293b', borderRadius: 12, overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer' }}
-                onClick={() => setSelectedKit(kit)}
+                onClick={() => openKitModal(kit)}
               >
                 <div style={{ aspectRatio: '1', background: '#0f172a', overflow: 'hidden', position: 'relative' }}>
                   <img
