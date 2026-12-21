@@ -3,6 +3,7 @@ import type { CollectionData, CurrencyType, Kit, ReleaseChannel } from '../types
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from '../data/releaseChannel';
 import { toSeriesZh } from '../data/seriesMap';
 import { ChannelBadge, GradeBadge, SeriesLogo } from './Badges';
+import { TrimmedImage } from './TrimmedImage';
 
 const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const;
 
@@ -223,11 +224,11 @@ export function KitModal({
         {/* Kit summary header */}
         {!isNewCustom && (
           <div style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
-            <img
+            <TrimmedImage
               src={kit.imgHigh || kit.imgSrc}
               alt={kit.nameZh || kit.nameEn}
               style={{ width: 116, height: 116, objectFit: 'contain', borderRadius: 10, background: '#1e293b', flexShrink: 0 }}
-              onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.3'; }}
+              loading="eager"
             />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

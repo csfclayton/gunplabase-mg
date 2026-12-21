@@ -20,6 +20,7 @@ import {
 } from './components/Badges';
 import { KitModal } from './components/KitModal';
 import { Dashboard } from './components/Dashboard';
+import { TrimmedImage } from './components/TrimmedImage';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'backlog' | 'wishlist';
@@ -787,12 +788,11 @@ function App() {
                     onClick={() => setSelectedKit(kit)}
                   >
                     <div style={{ aspectRatio: '1', background: '#0f172a', overflow: 'hidden', position: 'relative' }}>
-                      <img
+                      <TrimmedImage
                         src={kit.imgSrc}
                         alt={kit.nameZh || kit.nameEn}
                         style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                         loading="lazy"
-                        onError={(e) => { (e.target as HTMLImageElement).style.opacity = '0.3'; }}
                       />
                       <div style={{ position: 'absolute', top: 6, left: 6 }}>
                         <GradeBadge grade={kit.grade} height={18} />
