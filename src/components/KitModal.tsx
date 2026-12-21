@@ -73,6 +73,7 @@ export function KitModal({
   onResetKitParams,
 }: KitModalProps) {
   const [editingParams, setEditingParams] = useState(initialEditMode || isNewCustom);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // Personal record state
   const [noteText, setNoteText] = useState(() => collection.notes[kit.id] || '');
@@ -224,12 +225,44 @@ export function KitModal({
         {/* Kit summary header */}
         {!isNewCustom && (
           <div style={{ display: 'flex', gap: 16, marginBottom: 18 }}>
-            <TrimmedImage
-              src={kit.imgHigh || kit.imgSrc}
-              alt={kit.nameZh || kit.nameEn}
-              style={{ width: 116, height: 116, objectFit: 'contain', borderRadius: 10, background: '#1e293b', flexShrink: 0 }}
-              loading="eager"
-            />
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              title="點擊放大高清圖"
+              style={{
+                padding: 0,
+                border: '1px solid #334155',
+                borderRadius: 10,
+                background: '#1e293b',
+                cursor: 'zoom-in',
+                flexShrink: 0,
+                position: 'relative',
+                overflow: 'hidden',
+                width: 116,
+                height: 116,
+              }}
+            >
+              <TrimmedImage
+                src={kit.imgHigh || kit.imgSrc}
+                alt={kit.nameZh || kit.nameEn}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                loading="eager"
+              />
+              <span
+                style={{
+                  position: 'absolute',
+                  bottom: 4,
+                  right: 4,
+                  fontSize: 10,
+                  padding: '1px 5px',
+                  borderRadius: 4,
+                  background: 'rgba(15,23,42,0.82)',
+                  color: '#cbd5e1',
+                }}
+              >
+                🔍
+              </span>
+            </button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <GradeBadge grade={kit.grade} height={26} />
@@ -556,6 +589,68 @@ export function KitModal({
           </>
         )}
       </div>
+
+      {/* High-res Lightbox */}
+      {lightboxOpen && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxOpen(false);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(2, 6, 23, 0.94)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 200,
+            padding: 20,
+            cursor: 'zoom-out',
+          }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxOpen(false);
+            }}
+            style={{
+              position: 'fixed',
+              top: 16,
+              right: 20,
+              background: 'rgba(30,41,59,0.9)',
+              border: '1px solid #475569',
+              color: '#f1f5f9',
+              borderRadius: 999,
+              width: 36,
+              height: 36,
+              fontSize: 20,
+              cursor: 'pointer',
+            }}
+          >
+            ×
+          </button>
+          <img
+            src={kit.imgHigh || kit.imgSrc}
+            alt={kit.nameZh || kit.nameEn}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '92vw',
+              maxHeight: '85vh',
+              objectFit: 'contain',
+              borderRadius: 12,
+              background: '#0f172a',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.65)',
+              cursor: 'default',
+            }}
+          />
+          <p style={{ marginTop: 12, fontSize: 13, color: '#cbd5e1', textAlign: 'center' }}>
+            {kit.nameZh || kit.nameJp || kit.nameEn}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

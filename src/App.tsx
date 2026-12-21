@@ -21,6 +21,8 @@ import {
 import { KitModal } from './components/KitModal';
 import { Dashboard } from './components/Dashboard';
 import { TrimmedImage } from './components/TrimmedImage';
+import { KitTable } from './components/KitTable';
+import { fetchNewKitsFromGunplaFyi } from './data/gunplaFyiSync';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'backlog' | 'wishlist';
@@ -29,6 +31,9 @@ type ChannelFilter = 'all' | ReleaseChannel;
 type SortType = 'year-desc' | 'year-asc' | 'name' | 'price-desc';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 type ViewTab = 'catalog' | 'dashboard';
+type DisplayMode = 'grid' | 'images' | 'list';
+
+const CARD_SIZE_KEY = 'gunpla_card_size';
 
 const emptyNewKit = (): Kit => ({
   id: `custom-${Date.now()}`,
@@ -66,7 +71,18 @@ function App() {
   const [authLoading, setAuthLoading] = useState(false);
 
   const [viewTab, setViewTab] = useState<ViewTab>('catalog');
+  const [displayMode, setDisplayMode] = useState<DisplayMode>('grid');
+  const [cardSize, setCardSize] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem(CARD_SIZE_KEY));
+      return Number.isFinite(saved) && saved >= 120 && saved <= 280 ? saved : 168;
+    } catch {
+      return 168;
+    }
+  });
   const [editMode, setEditMode] = useState(false);
+  const [syncingRemote, setSyncingRemote] = useState(false);
+  const [remoteSyncMsg, setRemoteSyncMsg] = useState('');
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
@@ -190,6 +206,48 @@ function App() {
   const retrySync = async () => {
     if (!user) return;
     await commitCollection((prev) => prev);
+  };
+
+  const handleSyncGunplaFyi = async () => {
+    if (syncingRemote) return;
+    setSyncingRemote(true);
+    setRemoteSyncMsg('');
+    try {
+      const { added } = await fetchNewKitsFromGunplaFyi(kits);
+      if (added.length === 0) {
+        setRemoteSyncMsg('已係最新，gunpla.fyi 暫無新模型');
+      } else {
+        await commitCollection((prev) => ({
+          ...prev,
+          customKits: [...added, ...(prev.customKits || [])],
+        }));
+        setRemoteSyncMsg(`已新增 ${added.length} 套新模型`);
+      }
+    } catch (err: unknown) {
+      setRemoteSyncMsg(err instanceof Error ? err.message : '同步 gunpla.fyi 失敗');
+    } finally {
+      setSyncingRemote(false);
+    }
+  };
+
+  const handleQuickUpdateKit = async (kit: Kit, patch: Partial<Kit>) => {
+    const updated: Kit = { ...kit, ...patch };
+    await commitCollection((prev) => {
+      const isExistingCustom = (prev.customKits || []).some((k) => k.id === kit.id);
+      if (isExistingCustom) {
+        return {
+          ...prev,
+          customKits: (prev.customKits || []).map((k) => (k.id === kit.id ? updated : k)),
+        };
+      }
+      return {
+        ...prev,
+        kitOverrides: {
+          ...prev.kitOverrides,
+          [kit.id]: updated,
+        },
+      };
+    });
   };
 
   const toggleStatus = async (kitId: string, field: 'owned' | 'built' | 'wishlist') => {
@@ -503,6 +561,26 @@ function App() {
                 + 新增模型
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleSyncGunplaFyi}
+              disabled={syncingRemote}
+              title="從 gunpla.fyi 檢查並加入新模型（唔會覆蓋已有或已編輯模型）"
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                border: '1px solid #334155',
+                cursor: syncingRemote ? 'wait' : 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
+                background: '#0f172a',
+                color: '#38bdf8',
+                opacity: syncingRemote ? 0.7 : 1,
+              }}
+            >
+              {syncingRemote ? '↻ 同步中...' : '↻ 同步新模型'}
+            </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -534,6 +612,12 @@ function App() {
         {editMode && (
           <div style={{ background: 'rgba(245,158,11,0.14)', borderTop: '1px solid rgba(245,158,11,0.35)', padding: '5px 16px', fontSize: 12, color: '#fde68a', textAlign: 'center' }}>
             編輯模式已開啟：點擊任何模型卡可直接修改該模型所有參數，亦可按「+ 新增模型」自行加入。
+          </div>
+        )}
+        {remoteSyncMsg && (
+          <div style={{ background: 'rgba(8,145,178,0.18)', borderTop: '1px solid rgba(34,211,238,0.3)', padding: '5px 16px', fontSize: 12, color: '#a5f3fc', textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
+            <span>{remoteSyncMsg}</span>
+            <button type="button" onClick={() => setRemoteSyncMsg('')} style={{ background: 'none', border: 'none', color: '#a5f3fc', cursor: 'pointer', fontSize: 14 }}>×</button>
           </div>
         )}
         {user && syncStatus === 'error' && syncError && (
@@ -762,8 +846,69 @@ function App() {
               <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>顯示 {filteredKits.length} 套</span>
             </div>
 
-            {/* Kit grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(168px, 1fr))', gap: 12 }}>
+            {/* Display mode & Image size controls */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14, alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderRadius: 10, background: 'rgba(15,23,42,0.55)', border: '1px solid #1e293b' }}>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12, color: '#94a3b8' }}>顯示模式：</span>
+                {([
+                  ['grid', '標準卡片'],
+                  ['images', '只顯示模型圖'],
+                  ['list', '可編輯列表'],
+                ] as const).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setDisplayMode(mode)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: displayMode === mode ? '1px solid #22d3ee' : '1px solid #334155',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      background: displayMode === mode ? 'rgba(6,182,212,0.2)' : '#0f172a',
+                      color: displayMode === mode ? '#67e8f9' : '#94a3b8',
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {displayMode !== 'list' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: '#94a3b8' }}>圖片大小：</span>
+                  <input
+                    type="range"
+                    min={120}
+                    max={280}
+                    step={8}
+                    value={cardSize}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setCardSize(val);
+                      localStorage.setItem(CARD_SIZE_KEY, String(val));
+                    }}
+                    style={{ width: 110, accentColor: '#22d3ee', cursor: 'pointer' }}
+                  />
+                  <span style={{ fontSize: 11, color: '#cbd5e1', minWidth: 42 }}>{cardSize}px</span>
+                </div>
+              )}
+            </div>
+
+            {/* Kit view */}
+            {displayMode === 'list' ? (
+              <KitTable
+                kits={filteredKits}
+                collection={collection}
+                onSelectKit={(kit) => setSelectedKit(kit)}
+                onToggleStatus={toggleStatus}
+                onQuickUpdateKit={(kit, patch) => {
+                  void handleQuickUpdateKit(kit, patch);
+                }}
+              />
+            ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${cardSize}px, 1fr))`, gap: displayMode === 'images' ? 8 : 12 }}>
               {filteredKits.map((kit) => {
                 const isOwned = collection.owned.includes(kit.id);
                 const isBuilt = collection.built.includes(kit.id);
@@ -772,6 +917,32 @@ function App() {
                 const kitRating = collection.ratings[kit.id];
                 const boughtPrice = collection.purchasePrices[kit.id];
                 const boughtCur = collection.purchaseCurrencies[kit.id] || 'HKD';
+
+                if (displayMode === 'images') {
+                  return (
+                    <div
+                      key={kit.id}
+                      title={kit.nameZh || kit.nameJp || kit.nameEn}
+                      onClick={() => setSelectedKit(kit)}
+                      style={{
+                        aspectRatio: '1',
+                        background: '#0f172a',
+                        border: editMode ? '1px solid rgba(251,191,36,0.45)' : '1px solid #1e293b',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        position: 'relative',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <TrimmedImage
+                        src={kit.imgSrc}
+                        alt={kit.nameZh || kit.nameEn}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        loading="lazy"
+                      />
+                    </div>
+                  );
+                }
 
                 return (
                   <div
@@ -866,6 +1037,7 @@ function App() {
                 );
               })}
             </div>
+            )}
 
             {filteredKits.length === 0 && (
               <p style={{ textAlign: 'center', color: '#64748b', marginTop: 48 }}>沒有符合條件的套件</p>
