@@ -16,9 +16,9 @@ export function normalizeCollection(raw?: Partial<CollectionData> | null): Colle
   const base = emptyCollection();
   if (!raw || typeof raw !== 'object') return base;
   return {
-    owned: Array.isArray(raw.owned) ? [...raw.owned] : [],
-    built: Array.isArray(raw.built) ? [...raw.built] : [],
-    wishlist: Array.isArray(raw.wishlist) ? [...raw.wishlist] : [],
+    owned: Array.isArray(raw.owned) ? Array.from(new Set(raw.owned)) : [],
+    built: Array.isArray(raw.built) ? Array.from(new Set(raw.built)) : [],
+    wishlist: Array.isArray(raw.wishlist) ? Array.from(new Set(raw.wishlist)) : [],
     notes: raw.notes && typeof raw.notes === 'object' ? { ...raw.notes } : {},
     ratings: raw.ratings && typeof raw.ratings === 'object' ? { ...raw.ratings } : {},
     builtDates: raw.builtDates && typeof raw.builtDates === 'object' ? { ...raw.builtDates } : {},

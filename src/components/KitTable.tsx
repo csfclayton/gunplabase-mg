@@ -41,6 +41,7 @@ export function KitTable({
             <th style={{ padding: '10px 8px', width: 128 }}>發售途徑</th>
             <th style={{ padding: '10px 8px', width: 78 }}>年份</th>
             <th style={{ padding: '10px 8px', width: 96 }}>定價 (JPY)</th>
+            <th style={{ padding: '10px 8px', minWidth: 180 }}>圖片連結 (URL)</th>
             <th style={{ padding: '10px 8px', width: 170 }}>狀態</th>
             <th style={{ padding: '10px 8px', width: 64 }}>詳情</th>
           </tr>
@@ -125,6 +126,20 @@ export function KitTable({
                       const val = Math.max(0, Number(e.target.value) || 0);
                       if (val !== (kit.priceYen || 0)) {
                         onQuickUpdateKit(kit, { priceYen: val });
+                      }
+                    }}
+                    style={cellInputStyle}
+                  />
+                </td>
+                <td style={{ padding: '6px 8px' }}>
+                  <input
+                    type="url"
+                    defaultValue={kit.imgSrc || ''}
+                    placeholder="https://..."
+                    onBlur={(e) => {
+                      const val = e.target.value.trim();
+                      if (val !== (kit.imgSrc || '')) {
+                        onQuickUpdateKit(kit, { imgSrc: val, imgHigh: val });
                       }
                     }}
                     style={cellInputStyle}

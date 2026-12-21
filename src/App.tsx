@@ -428,10 +428,22 @@ function App() {
     return c;
   }, [kits]);
 
-  const backlogCount = useMemo(
-    () => collection.owned.filter((id) => !collection.built.includes(id)).length,
-    [collection.owned, collection.built],
-  );
+  const statusCounts = useMemo(() => {
+    const validIds = new Set(kits.map((k) => k.id));
+    const ownedSet = new Set(collection.owned.filter((id) => validIds.has(id)));
+    const builtSet = new Set(collection.built.filter((id) => validIds.has(id)));
+    const wishlistSet = new Set(collection.wishlist.filter((id) => validIds.has(id)));
+    let backlog = 0;
+    ownedSet.forEach((id) => {
+      if (!builtSet.has(id)) backlog++;
+    });
+    return {
+      owned: ownedSet.size,
+      built: builtSet.size,
+      backlog,
+      wishlist: wishlistSet.size,
+    };
+  }, [kits, collection.owned, collection.built, collection.wishlist]);
 
   const filteredKits = useMemo(() => {
     let result = kits.filter((kit) => {
@@ -690,27 +702,39 @@ function App() {
           />
         ) : (
           <>
-            {/* Stats */}
+            {/* Stats (clickable to filter) */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 8, marginBottom: 16 }}>
               {[
-                { label: '全部', value: kits.length, color: '#22d3ee' },
-                { label: 'MG', value: gradeCounts.MG, color: '#22d3ee' },
-                { label: 'MGEX', value: gradeCounts.MGEX, color: '#fbbf24' },
-                { label: 'MGSD', value: gradeCounts.MGSD, color: '#38bdf8' },
-                { label: 'RG', value: gradeCounts.RG, color: '#22d3ee' },
-                { label: 'HG', value: gradeCounts.HG, color: '#22d3ee' },
-                { label: 'RE/100', value: gradeCounts['RE/100'], color: '#22d3ee' },
-                { label: 'FM', value: gradeCounts.FM, color: '#22d3ee' },
-                { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee' },
-                { label: '已擁有', value: collection.owned.length, color: '#38bdf8' },
-                { label: '已完成', value: collection.built.length, color: '#34d399' },
-                { label: '山積', value: backlogCount, color: '#fb7185' },
-                { label: '願望', value: collection.wishlist.length, color: '#fbbf24' },
+                { label: '全部', value: kits.length, color: '#22d3ee', onClick: () => { setGradeFilter('all'); setFilter('all'); setChannelFilter('all'); setSeriesFilter('all'); } },
+                { label: 'MG', value: gradeCounts.MG, color: '#22d3ee', onClick: () => { setGradeFilter('MG'); setFilter('all'); } },
+                { label: 'MGEX', value: gradeCounts.MGEX, color: '#fbbf24', onClick: () => { setGradeFilter('MGEX'); setFilter('all'); } },
+                { label: 'MGSD', value: gradeCounts.MGSD, color: '#38bdf8', onClick: () => { setGradeFilter('MGSD'); setFilter('all'); } },
+                { label: 'RG', value: gradeCounts.RG, color: '#22d3ee', onClick: () => { setGradeFilter('RG'); setFilter('all'); } },
+                { label: 'HG', value: gradeCounts.HG, color: '#22d3ee', onClick: () => { setGradeFilter('HG'); setFilter('all'); } },
+                { label: 'RE/100', value: gradeCounts['RE/100'], color: '#22d3ee', onClick: () => { setGradeFilter('RE/100'); setFilter('all'); } },
+                { label: 'FM', value: gradeCounts.FM, color: '#22d3ee', onClick: () => { setGradeFilter('FM'); setFilter('all'); } },
+                { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee', onClick: () => { setGradeFilter('FRS'); setFilter('all'); } },
+                { label: '已擁有', value: statusCounts.owned, color: '#38bdf8', onClick: () => { setGradeFilter('all'); setFilter('owned'); } },
+                { label: '已完成', value: statusCounts.built, color: '#34d399', onClick: () => { setGradeFilter('all'); setFilter('built'); } },
+                { label: '山積', value: statusCounts.backlog, color: '#fb7185', onClick: () => { setGradeFilter('all'); setFilter('backlog'); } },
+                { label: '願望', value: statusCounts.wishlist, color: '#fbbf24', onClick: () => { setGradeFilter('all'); setFilter('wishlist'); } },
               ].map((s) => (
-                <div key={s.label} style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid #1e293b', borderRadius: 10, padding: 10 }}>
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={s.onClick}
+                  style={{
+                    background: 'rgba(15,23,42,0.6)',
+                    border: '1px solid #1e293b',
+                    borderRadius: 10,
+                    padding: 10,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
                   <p style={{ fontSize: 10, color: '#94a3b8', margin: '0 0 2px' }}>{s.label}</p>
                   <p style={{ fontSize: 16, fontWeight: 700, color: s.color, margin: 0 }}>{s.value}</p>
-                </div>
+                </button>
               ))}
             </div>
 
