@@ -5,7 +5,7 @@ import { toSeriesZh } from '../data/seriesMap';
 import { ChannelBadge, GradeBadge, SeriesLogo } from './Badges';
 import { TrimmedImage } from './TrimmedImage';
 
-const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const;
+const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const;
 
 const PURCHASE_PLACE_SUGGESTIONS = [
   '模型店',

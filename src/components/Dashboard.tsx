@@ -3,7 +3,7 @@ import type { CollectionData, Kit, ReleaseChannel } from '../types';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from '../data/releaseChannel';
 import { SeriesLogo } from './Badges';
 
-const GRADES_ORDER = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const;
+const GRADES_ORDER = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const;
 
 interface DashboardProps {
   kits: Kit[];

@@ -25,7 +25,7 @@ import { fetchNewKitsFromGunplaFyi } from './data/gunplaFyiSync';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'backlog' | 'wishlist';
-type GradeFilter = 'all' | 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS';
+type GradeFilter = 'all' | 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD';
 type ChannelFilter = 'all' | ReleaseChannel;
 type SortType = 'year-desc' | 'year-asc' | 'name' | 'price-desc';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
@@ -429,6 +429,7 @@ function App() {
       'RE/100': 0,
       FM: 0,
       FRS: 0,
+      'METAL BUILD': 0,
     };
     kits.forEach((k) => {
       if (c[k.grade] !== undefined) c[k.grade]++;
@@ -740,6 +741,7 @@ function App() {
                 { label: 'RE/100', value: gradeCounts['RE/100'], color: '#22d3ee', onClick: () => { setGradeFilter('RE/100'); setFilter('all'); } },
                 { label: 'FM', value: gradeCounts.FM, color: '#22d3ee', onClick: () => { setGradeFilter('FM'); setFilter('all'); } },
                 { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee', onClick: () => { setGradeFilter('FRS'); setFilter('all'); } },
+                { label: 'METAL BUILD', value: gradeCounts['METAL BUILD'], color: '#f59e0b', onClick: () => { setGradeFilter('METAL BUILD'); setFilter('all'); } },
                 { label: '已擁有', value: statusCounts.owned, color: '#38bdf8', onClick: () => { setGradeFilter('all'); setFilter('owned'); } },
                 { label: '已完成', value: statusCounts.built, color: '#34d399', onClick: () => { setGradeFilter('all'); setFilter('built'); } },
                 { label: '山積', value: statusCounts.backlog, color: '#fb7185', onClick: () => { setGradeFilter('all'); setFilter('backlog'); } },
@@ -809,7 +811,7 @@ function App() {
 
             {/* Grade filter */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const).map((g) => (
+              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const).map((g) => (
                 <button
                   key={g}
                   onClick={() => setGradeFilter(g)}

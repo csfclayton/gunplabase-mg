@@ -24,6 +24,7 @@ export const GRADE_LABEL: Record<string, string> = {
   'RE/100': 'RE/100',
   FM: 'Full Mech',
   FRS: 'Figure-rise',
+  'METAL BUILD': 'METAL BUILD',
 };
 
 export function GradeBadge({ grade, height = 20 }: { grade: string; height?: number }) {
@@ -53,8 +54,9 @@ export function GradeBadge({ grade, height = 20 }: { grade: string; height?: num
         fontWeight: 700,
         padding: '2px 6px',
         borderRadius: 4,
-        background: '#475569',
-        color: 'white',
+        background: grade === 'METAL BUILD' ? 'linear-gradient(135deg, #b45309, #eab308)' : '#475569',
+        color: grade === 'METAL BUILD' ? '#0f172a' : 'white',
+        letterSpacing: grade === 'METAL BUILD' ? '0.02em' : undefined,
       }}
     >
       {GRADE_LABEL[grade] || grade}

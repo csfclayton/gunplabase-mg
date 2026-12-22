@@ -2,7 +2,7 @@ import type { CollectionData, Kit, ReleaseChannel } from '../types';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from '../data/releaseChannel';
 import { TrimmedImage } from './TrimmedImage';
 
-const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS'] as const;
+const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const;
 
 const cellInputStyle: React.CSSProperties = {
   width: '100%',
