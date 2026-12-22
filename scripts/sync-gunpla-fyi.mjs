@@ -77,7 +77,7 @@ async function fetchGunplaFyiProducts() {
   // Extract product objects: {id:"...",nameJp:"...",nameEn:"...",partNo:"...",releaseDate:"...",brand:"...",series:"..."}
   const products = [];
   const objRe =
-    /\{id:"([^"]+)",nameJp:"((?:\\.|[^"\\])*)",nameEn:"((?:\\.|[^"\\])*)",partNo:"((?:\\.|[^"\\])*)",releaseDate:"((?:\\.|[^"\\])*)",brand:"((?:\\.|[^"\\])*)",series:"((?:\\.|[^"\\])*)"\}/g;
+    /\{"?id"?:"([^"]+)","?nameJp"?:"((?:\\.|[^"\\])*)","?nameEn"?:"((?:\\.|[^"\\])*)","?partNo"?:"((?:\\.|[^"\\])*)","?releaseDate"?:"((?:\\.|[^"\\])*)","?brand"?:"((?:\\.|[^"\\])*)","?series"?:"((?:\\.|[^"\\])*)"\}/g;
 
   let m;
   while ((m = objRe.exec(nodeJs)) !== null) {

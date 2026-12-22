@@ -57,7 +57,7 @@ export async function fetchNewKitsFromGunplaFyi(
   const nodeJs = await nodeRes.text();
 
   const objRe =
-    /\{id:"([^"]+)",nameJp:"((?:\\.|[^"\\])*)",nameEn:"((?:\\.|[^"\\])*)",partNo:"((?:\\.|[^"\\])*)",releaseDate:"((?:\\.|[^"\\])*)",brand:"((?:\\.|[^"\\])*)",series:"((?:\\.|[^"\\])*)"\}/g;
+    /\{"?id"?:"([^"]+)","?nameJp"?:"((?:\\.|[^"\\])*)","?nameEn"?:"((?:\\.|[^"\\])*)","?partNo"?:"((?:\\.|[^"\\])*)","?releaseDate"?:"((?:\\.|[^"\\])*)","?brand"?:"((?:\\.|[^"\\])*)","?series"?:"((?:\\.|[^"\\])*)"\}/g;
 
   const existingIds = new Set(existingKits.map((k) => k.id));
   const existingRawIds = new Set(existingKits.map((k) => String(k.id).split('-').pop()));
