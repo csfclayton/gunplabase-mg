@@ -9,7 +9,6 @@ import {
 } from './auth';
 import { loadLocal, normalizeCollection, saveAndSync } from './sync';
 import type { CollectionData, CurrencyType, Kit, ReleaseChannel } from './types';
-import { kits as baseKits } from './data/kits';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from './data/releaseChannel';
 import {
   ChannelBadge,
@@ -34,6 +33,7 @@ type ViewTab = 'catalog' | 'dashboard';
 type DisplayMode = 'grid' | 'images' | 'list';
 
 const CARD_SIZE_KEY = 'gunpla_card_size';
+const PAGE_SIZE = 60;
 
 const emptyNewKit = (): Kit => ({
   id: `custom-${Date.now()}`,
@@ -70,8 +70,12 @@ function App() {
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
+  const [baseKits, setBaseKits] = useState<Kit[]>([]);
+  const [kitsLoading, setKitsLoading] = useState(true);
   const [viewTab, setViewTab] = useState<ViewTab>('catalog');
   const [displayMode, setDisplayMode] = useState<DisplayMode>('grid');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [cardSize, setCardSize] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(CARD_SIZE_KEY));
@@ -93,6 +97,23 @@ function App() {
 
   const [selectedKit, setSelectedKit] = useState<Kit | null>(null);
   const [creatingCustomKit, setCreatingCustomKit] = useState<Kit | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    import('./data/kits')
+      .then((mod) => {
+        if (active) {
+          setBaseKits(mod.kits);
+          setKitsLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) setKitsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const unsubscribe = initAuthListener((u, syncResult) => {
@@ -133,7 +154,7 @@ function App() {
       channel: k.channel || getReleaseChannel(k),
     }));
     return [...custom, ...overriddenBase];
-  }, [collection.kitOverrides, collection.customKits]);
+  }, [baseKits, collection.kitOverrides, collection.customKits]);
 
   const handleLogout = async () => {
     await logout();
@@ -480,7 +501,12 @@ function App() {
     return result;
   }, [kits, search, filter, gradeFilter, channelFilter, seriesFilter, sort, collection]);
 
-  if (loading) {
+  const visibleKits = useMemo(
+    () => filteredKits.slice(0, visibleCount),
+    [filteredKits, visibleCount],
+  );
+
+  if (loading || kitsLoading) {
     return (
       <div style={{ minHeight: '100vh', background: '#020617', color: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <p>載入中...</p>
@@ -494,7 +520,7 @@ function App() {
     <div style={{ minHeight: '100vh', background: '#020617', color: '#f1f5f9' }}>
       {/* Header */}
       <header style={{ borderBottom: '1px solid #1e293b', background: 'rgba(15,23,42,0.92)', position: 'sticky', top: 0, zIndex: 50, backdropFilter: 'blur(10px)' }}>
-        <div style={{ maxWidth: '90rem', margin: '0 auto', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div className="gb-header-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(6,182,212,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22d3ee', fontWeight: 700, fontSize: 14 }}>GB</div>
             <div>
@@ -504,7 +530,7 @@ function App() {
           </div>
 
           {/* Center nav & Edit Mode */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="gb-nav-group">
             <button
               type="button"
               onClick={() => setViewTab('catalog')}
@@ -703,7 +729,7 @@ function App() {
         ) : (
           <>
             {/* Stats (clickable to filter) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 8, marginBottom: 16 }}>
+            <div className="gb-stats-grid">
               {[
                 { label: '全部', value: kits.length, color: '#22d3ee', onClick: () => { setGradeFilter('all'); setFilter('all'); setChannelFilter('all'); setSeriesFilter('all'); } },
                 { label: 'MG', value: gradeCounts.MG, color: '#22d3ee', onClick: () => { setGradeFilter('MG'); setFilter('all'); } },
@@ -738,6 +764,15 @@ function App() {
               ))}
             </div>
 
+            <button
+              type="button"
+              className="gb-filter-toggle"
+              onClick={() => setFiltersOpen((v) => !v)}
+            >
+              {filtersOpen ? '▲ 收起篩選條件' : '▼ 展開篩選條件（Grade / 途徑 / 系列）'}
+            </button>
+
+            <div className={`gb-filters-panel${filtersOpen ? '' : ' collapsed'}`}>
             {/* Search / series / sort */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
               <input
@@ -867,7 +902,10 @@ function App() {
                   {label}
                 </button>
               ))}
-              <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>顯示 {filteredKits.length} 套</span>
+              <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>
+                顯示 {visibleKits.length} / {filteredKits.length} 套
+              </span>
+            </div>
             </div>
 
             {/* Display mode & Image size controls */}
@@ -923,7 +961,7 @@ function App() {
             {/* Kit view */}
             {displayMode === 'list' ? (
               <KitTable
-                kits={filteredKits}
+                kits={visibleKits}
                 collection={collection}
                 onSelectKit={(kit) => setSelectedKit(kit)}
                 onToggleStatus={toggleStatus}
@@ -933,7 +971,7 @@ function App() {
               />
             ) : (
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${cardSize}px, 1fr))`, gap: displayMode === 'images' ? 8 : 12 }}>
-              {filteredKits.map((kit) => {
+              {visibleKits.map((kit) => {
                 const isOwned = collection.owned.includes(kit.id);
                 const isBuilt = collection.built.includes(kit.id);
                 const isBacklog = isOwned && !isBuilt;
@@ -1061,6 +1099,42 @@ function App() {
                 );
               })}
             </div>
+            )}
+
+            {filteredKits.length > visibleKits.length && (
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 24, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                  style={{
+                    padding: '10px 20px',
+                    borderRadius: 10,
+                    border: '1px solid #0891b2',
+                    background: 'rgba(8,145,178,0.18)',
+                    color: '#67e8f9',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  載入更多（剩餘 {filteredKits.length - visibleKits.length} 套）
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(filteredKits.length)}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: 10,
+                    border: '1px solid #334155',
+                    background: '#0f172a',
+                    color: '#94a3b8',
+                    fontSize: 13,
+                    cursor: 'pointer',
+                  }}
+                >
+                  顯示全部
+                </button>
+              </div>
             )}
 
             {filteredKits.length === 0 && (
