@@ -13,6 +13,7 @@ export const GRADE_LOGO: Record<string, string> = {
   'RE/100': `${BASE}grades/re.jpg`,
   FM: `${BASE}grades/fm.jpg`,
   FRS: `${BASE}grades/frs.jpg`,
+  'METAL BUILD': `${BASE}grades/mb.jpg`,
 };
 
 export const GRADE_LABEL: Record<string, string> = {
