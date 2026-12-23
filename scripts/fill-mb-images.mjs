@@ -3,20 +3,6 @@ import path from 'node:path';
 
 const KITS_PATH = path.resolve(import.meta.dirname, '..', 'src', 'data', 'kits.json');
 
-const NON_GUNDAM_RE =
-  /エヴァンゲリオン|EVANGELION|マジンガー|MAZINGER|グレンダイザー|アーバレスト|レーバテイン|ガーンズバック|ランページ|紅蓮|ランスロット|蜃気楼|ヴェルビン|サーバイン|DRAGON SCALE|ゴジラ/i;
-
-function inferChannel(item) {
-  const title = item.title || '';
-  if (/開催記念|TAMASHII NATION|イベント|STORE|EXPO|限定/i.test(title)) {
-    return 'other_limited';
-  }
-  if (item.category === 'web' || /魂ウェブ/i.test(title)) {
-    return 'pb';
-  }
-  return 'regular';
-}
-
 async function fetchAllTamashiiMetalBuild() {
   const seen = new Set();
   const items = [];
@@ -38,14 +24,24 @@ async function fetchAllTamashiiMetalBuild() {
   return items;
 }
 
+function inferChannel(item) {
+  const title = item.title || '';
+  if (/開催記念|TAMASHII NATION|イベント|STORE|EXPO|限定/i.test(title)) {
+    return 'other_limited';
+  }
+  if (item.category === 'web' || /魂ウェブ/i.test(title)) {
+    return 'pb';
+  }
+  return 'regular';
+}
+
 async function main() {
   const tamashiiItems = await fetchAllTamashiiMetalBuild();
-  const gundamMbItems = tamashiiItems.filter((item) => !NON_GUNDAM_RE.test(item.title || ''));
 
   const kits = JSON.parse(await fs.readFile(KITS_PATH, 'utf8'));
   const nonMbKits = kits.filter((k) => k.grade !== 'METAL BUILD');
 
-  const mbKits = gundamMbItems.map((item) => {
+  const mbKits = tamashiiItems.map((item) => {
     const releaseDate = String(item.releaseMonth || '');
     const yearMatch = releaseDate.match(/^(\d{4})/);
     const year = yearMatch ? Number(yearMatch[1]) : 0;
