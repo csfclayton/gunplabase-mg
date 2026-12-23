@@ -107,11 +107,14 @@ function App() {
   const [remoteSyncMsg, setRemoteSyncMsg] = useState('');
 
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<FilterType>('all');
-  const [gradeFilter, setGradeFilter] = useState<GradeFilter>('all');
-  const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
+  const [filter, setFilter] = useState<Exclude<FilterType, 'all'>[]>([]);
+  const [gradeFilter, setGradeFilter] = useState<Exclude<GradeFilter, 'all'>[]>([]);
+  const [channelFilter, setChannelFilter] = useState<ReleaseChannel[]>([]);
   const [seriesFilter, setSeriesFilter] = useState('all');
   const [sort, setSort] = useState<SortType>('year-desc');
+
+  const toggleMulti = <T,>(arr: T[], value: T): T[] =>
+    arr.includes(value) ? arr.filter((v) => v !== value) : [...arr, value];
 
   const [selectedKit, setSelectedKit] = useState<Kit | null>(null);
   const [creatingCustomKit, setCreatingCustomKit] = useState<Kit | null>(null);
@@ -504,15 +507,23 @@ function App() {
         (kit.tags || []).some((t) => t.toLowerCase().includes(q));
 
       if (!matchSearch) return false;
-      if (gradeFilter !== 'all' && kit.grade !== gradeFilter) return false;
-      if (channelFilter !== 'all' && getReleaseChannel(kit) !== channelFilter) return false;
-      if (seriesFilter !== 'all' && (kit.seriesZh || kit.series) !== seriesFilter) return false;
-      if (filter === 'owned') return collection.owned.includes(kit.id);
-      if (filter === 'built') return collection.built.includes(kit.id);
-      if (filter === 'backlog') {
-        return !isFinishedFigure(kit.grade) && collection.owned.includes(kit.id) && !collection.built.includes(kit.id);
+      if (gradeFilter.length > 0 && !gradeFilter.includes(kit.grade as Exclude<GradeFilter, 'all'>)) {
+        return false;
       }
-      if (filter === 'wishlist') return collection.wishlist.includes(kit.id);
+      if (channelFilter.length > 0 && !channelFilter.includes(getReleaseChannel(kit))) return false;
+      if (seriesFilter !== 'all' && (kit.seriesZh || kit.series) !== seriesFilter) return false;
+      if (filter.length > 0) {
+        const isOwned = collection.owned.includes(kit.id);
+        const isBuilt = collection.built.includes(kit.id);
+        const isBacklog = !isFinishedFigure(kit.grade) && isOwned && !isBuilt;
+        const isWishlist = collection.wishlist.includes(kit.id);
+        const matchedStatus =
+          (filter.includes('owned') && isOwned) ||
+          (filter.includes('built') && isBuilt) ||
+          (filter.includes('backlog') && isBacklog) ||
+          (filter.includes('wishlist') && isWishlist);
+        if (!matchedStatus) return false;
+      }
       return true;
     });
 
@@ -757,23 +768,23 @@ function App() {
             {/* Stats (clickable to filter) */}
             <div className="gb-stats-grid">
               {[
-                { label: '全部', value: kits.length, color: '#22d3ee', onClick: () => { setGradeFilter('all'); setFilter('all'); setChannelFilter('all'); setSeriesFilter('all'); } },
-                { label: 'MG', value: gradeCounts.MG, color: '#22d3ee', onClick: () => { setGradeFilter('MG'); setFilter('all'); } },
-                { label: 'MGEX', value: gradeCounts.MGEX, color: '#fbbf24', onClick: () => { setGradeFilter('MGEX'); setFilter('all'); } },
-                { label: 'MGSD', value: gradeCounts.MGSD, color: '#38bdf8', onClick: () => { setGradeFilter('MGSD'); setFilter('all'); } },
-                { label: 'RG', value: gradeCounts.RG, color: '#22d3ee', onClick: () => { setGradeFilter('RG'); setFilter('all'); } },
-                { label: 'HG', value: gradeCounts.HG, color: '#22d3ee', onClick: () => { setGradeFilter('HG'); setFilter('all'); } },
-                { label: 'RE/100', value: gradeCounts['RE/100'], color: '#22d3ee', onClick: () => { setGradeFilter('RE/100'); setFilter('all'); } },
-                { label: 'FM', value: gradeCounts.FM, color: '#22d3ee', onClick: () => { setGradeFilter('FM'); setFilter('all'); } },
-                { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee', onClick: () => { setGradeFilter('FRS'); setFilter('all'); } },
-                { label: 'METAL BUILD', value: gradeCounts['METAL BUILD'], color: '#f59e0b', onClick: () => { setGradeFilter('METAL BUILD'); setFilter('all'); } },
-                { label: '超合金魂', value: gradeCounts['超合金魂'], color: '#ef4444', onClick: () => { setGradeFilter('超合金魂'); setFilter('all'); } },
-                { label: '超合金', value: gradeCounts['超合金'], color: '#eab308', onClick: () => { setGradeFilter('超合金'); setFilter('all'); } },
-                { label: 'GFFMC', value: gradeCounts['GUNDAM FIX FIGURATION METAL COMPOSITE'], color: '#cbd5e1', onClick: () => { setGradeFilter('GUNDAM FIX FIGURATION METAL COMPOSITE'); setFilter('all'); } },
-                { label: '已擁有', value: statusCounts.owned, color: '#38bdf8', onClick: () => { setGradeFilter('all'); setFilter('owned'); } },
-                { label: '已完成', value: statusCounts.built, color: '#34d399', onClick: () => { setGradeFilter('all'); setFilter('built'); } },
-                { label: '山積', value: statusCounts.backlog, color: '#fb7185', onClick: () => { setGradeFilter('all'); setFilter('backlog'); } },
-                { label: '願望', value: statusCounts.wishlist, color: '#fbbf24', onClick: () => { setGradeFilter('all'); setFilter('wishlist'); } },
+                { label: '全部', value: kits.length, color: '#22d3ee', onClick: () => { setGradeFilter([]); setFilter([]); setChannelFilter([]); setSeriesFilter('all'); } },
+                { label: 'MG', value: gradeCounts.MG, color: '#22d3ee', onClick: () => { setGradeFilter(['MG']); setFilter([]); } },
+                { label: 'MGEX', value: gradeCounts.MGEX, color: '#fbbf24', onClick: () => { setGradeFilter(['MGEX']); setFilter([]); } },
+                { label: 'MGSD', value: gradeCounts.MGSD, color: '#38bdf8', onClick: () => { setGradeFilter(['MGSD']); setFilter([]); } },
+                { label: 'RG', value: gradeCounts.RG, color: '#22d3ee', onClick: () => { setGradeFilter(['RG']); setFilter([]); } },
+                { label: 'HG', value: gradeCounts.HG, color: '#22d3ee', onClick: () => { setGradeFilter(['HG']); setFilter([]); } },
+                { label: 'RE/100', value: gradeCounts['RE/100'], color: '#22d3ee', onClick: () => { setGradeFilter(['RE/100']); setFilter([]); } },
+                { label: 'FM', value: gradeCounts.FM, color: '#22d3ee', onClick: () => { setGradeFilter(['FM']); setFilter([]); } },
+                { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee', onClick: () => { setGradeFilter(['FRS']); setFilter([]); } },
+                { label: 'METAL BUILD', value: gradeCounts['METAL BUILD'], color: '#f59e0b', onClick: () => { setGradeFilter(['METAL BUILD']); setFilter([]); } },
+                { label: '超合金魂', value: gradeCounts['超合金魂'], color: '#ef4444', onClick: () => { setGradeFilter(['超合金魂']); setFilter([]); } },
+                { label: '超合金', value: gradeCounts['超合金'], color: '#eab308', onClick: () => { setGradeFilter(['超合金']); setFilter([]); } },
+                { label: 'GFFMC', value: gradeCounts['GUNDAM FIX FIGURATION METAL COMPOSITE'], color: '#cbd5e1', onClick: () => { setGradeFilter(['GUNDAM FIX FIGURATION METAL COMPOSITE']); setFilter([]); } },
+                { label: '已擁有', value: statusCounts.owned, color: '#38bdf8', onClick: () => { setGradeFilter([]); setFilter(['owned']); } },
+                { label: '已完成', value: statusCounts.built, color: '#34d399', onClick: () => { setGradeFilter([]); setFilter(['built']); } },
+                { label: '山積', value: statusCounts.backlog, color: '#fb7185', onClick: () => { setGradeFilter([]); setFilter(['backlog']); } },
+                { label: '願望', value: statusCounts.wishlist, color: '#fbbf24', onClick: () => { setGradeFilter([]); setFilter(['wishlist']); } },
               ].map((s) => (
                 <button
                   key={s.label}
@@ -837,58 +848,63 @@ function App() {
               </div>
             )}
 
-            {/* Grade filter */}
+            {/* Grade filter (multi-select) */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂', '超合金', 'GUNDAM FIX FIGURATION METAL COMPOSITE'] as const).map((g) => (
-                <button
-                  key={g}
-                  onClick={() => setGradeFilter(g)}
-                  style={{
-                    padding: '5px 10px',
-                    borderRadius: 8,
-                    border: gradeFilter === g ? '1px solid #64748b' : '1px solid transparent',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    background: gradeFilter === g ? '#1e293b' : '#0f172a',
-                    color: gradeFilter === g ? '#f1f5f9' : '#94a3b8',
-                  }}
-                >
-                  {g !== 'all' && GRADE_LOGO[g] && (
-                    <img src={GRADE_LOGO[g]} alt={g} style={{ height: 14, width: 'auto', maxWidth: 56, objectFit: 'contain' }} />
-                  )}
-                  {g === 'all' ? '全部' : GRADE_LABEL[g] || g}
-                </button>
-              ))}
+              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂', '超合金', 'GUNDAM FIX FIGURATION METAL COMPOSITE'] as const).map((g) => {
+                const active = g === 'all' ? gradeFilter.length === 0 : gradeFilter.includes(g);
+                return (
+                  <button
+                    key={g}
+                    onClick={() =>
+                      setGradeFilter((prev) => (g === 'all' ? [] : toggleMulti(prev, g)))
+                    }
+                    style={{
+                      padding: '5px 10px',
+                      borderRadius: 8,
+                      border: active ? '1px solid #22d3ee' : '1px solid transparent',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      background: active ? '#1e293b' : '#0f172a',
+                      color: active ? '#f1f5f9' : '#94a3b8',
+                    }}
+                  >
+                    {g !== 'all' && GRADE_LOGO[g] && (
+                      <img src={GRADE_LOGO[g]} alt={g} style={{ height: 14, width: 'auto', maxWidth: 56, objectFit: 'contain' }} />
+                    )}
+                    {g === 'all' ? '全部' : GRADE_LABEL[g] || g}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Channel filter */}
+            {/* Channel filter (multi-select) */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
               <button
-                onClick={() => setChannelFilter('all')}
+                onClick={() => setChannelFilter([])}
                 style={{
                   padding: '5px 10px',
                   borderRadius: 8,
-                  border: channelFilter === 'all' ? '1px solid #64748b' : '1px solid transparent',
+                  border: channelFilter.length === 0 ? '1px solid #22d3ee' : '1px solid transparent',
                   cursor: 'pointer',
                   fontSize: 12,
                   fontWeight: 600,
-                  background: channelFilter === 'all' ? '#1e293b' : '#0f172a',
-                  color: channelFilter === 'all' ? '#f1f5f9' : '#94a3b8',
+                  background: channelFilter.length === 0 ? '#1e293b' : '#0f172a',
+                  color: channelFilter.length === 0 ? '#f1f5f9' : '#94a3b8',
                 }}
               >
                 全部途徑
               </button>
               {RELEASE_CHANNELS.map((ch) => {
                 const meta = CHANNEL_META[ch];
-                const active = channelFilter === ch;
+                const active = channelFilter.includes(ch);
                 return (
                   <button
                     key={ch}
-                    onClick={() => setChannelFilter(ch)}
+                    onClick={() => setChannelFilter((prev) => toggleMulti(prev, ch))}
                     style={{
                       padding: '5px 10px',
                       borderRadius: 8,
@@ -906,7 +922,7 @@ function App() {
               })}
             </div>
 
-            {/* Status filter */}
+            {/* Status filter (multi-select) */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
               {([
                 ['all', '全部', '#0891b2'],
@@ -914,24 +930,29 @@ function App() {
                 ['built', '已完成', '#10b981'],
                 ['backlog', '山積', '#e11d48'],
                 ['wishlist', '願望', '#f59e0b'],
-              ] as const).map(([key, label, activeBg]) => (
-                <button
-                  key={key}
-                  onClick={() => setFilter(key)}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontWeight: 500,
-                    background: filter === key ? activeBg : '#1e293b',
-                    color: filter === key ? 'white' : '#94a3b8',
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              ] as const).map(([key, label, activeBg]) => {
+                const active = key === 'all' ? filter.length === 0 : filter.includes(key);
+                return (
+                  <button
+                    key={key}
+                    onClick={() =>
+                      setFilter((prev) => (key === 'all' ? [] : toggleMulti(prev, key)))
+                    }
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      fontWeight: 500,
+                      background: active ? activeBg : '#1e293b',
+                      color: active ? 'white' : '#94a3b8',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
               <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>
                 顯示 {visibleKits.length} / {filteredKits.length} 套
               </span>
