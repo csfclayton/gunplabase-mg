@@ -21,7 +21,7 @@ async function fetchAllTamashiiMetalBuild() {
   const seen = new Set();
   const items = [];
   for (let page = 1; page <= 10; page++) {
-    const url = `https://tamashiiweb.com/api/site-item/search_item.php?brandCode%5B%5D=metal_build&page=${page}`;
+    const url = `https://tamashiiweb.com/api/site-item/search_item.php?brandCode%5B%5D=metal_build&per_page=100&current_page=${page}`;
     const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } });
     if (!res.ok) break;
     const json = await res.json();
