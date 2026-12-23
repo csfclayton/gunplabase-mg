@@ -25,9 +25,26 @@ import { fetchNewKitsFromGunplaFyi } from './data/gunplaFyiSync';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'backlog' | 'wishlist';
-type GradeFilter = 'all' | 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD' | '超合金魂';
+type GradeFilter =
+  | 'all'
+  | 'MG'
+  | 'MGEX'
+  | 'MGSD'
+  | 'RG'
+  | 'HG'
+  | 'RE/100'
+  | 'FM'
+  | 'FRS'
+  | 'METAL BUILD'
+  | '超合金魂'
+  | '超合金'
+  | 'GUNDAM FIX FIGURATION METAL COMPOSITE';
 type ChannelFilter = 'all' | ReleaseChannel;
-const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
+const isFinishedFigure = (grade: string) =>
+  grade === 'METAL BUILD' ||
+  grade === '超合金魂' ||
+  grade === '超合金' ||
+  grade === 'GUNDAM FIX FIGURATION METAL COMPOSITE';
 type SortType = 'year-desc' | 'year-asc' | 'name' | 'price-desc';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 type ViewTab = 'catalog' | 'dashboard';
@@ -432,6 +449,8 @@ function App() {
       FRS: 0,
       'METAL BUILD': 0,
       '超合金魂': 0,
+      '超合金': 0,
+      'GUNDAM FIX FIGURATION METAL COMPOSITE': 0,
     };
     kits.forEach((k) => {
       if (c[k.grade] !== undefined) c[k.grade]++;
@@ -749,6 +768,8 @@ function App() {
                 { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee', onClick: () => { setGradeFilter('FRS'); setFilter('all'); } },
                 { label: 'METAL BUILD', value: gradeCounts['METAL BUILD'], color: '#f59e0b', onClick: () => { setGradeFilter('METAL BUILD'); setFilter('all'); } },
                 { label: '超合金魂', value: gradeCounts['超合金魂'], color: '#ef4444', onClick: () => { setGradeFilter('超合金魂'); setFilter('all'); } },
+                { label: '超合金', value: gradeCounts['超合金'], color: '#eab308', onClick: () => { setGradeFilter('超合金'); setFilter('all'); } },
+                { label: 'GFFMC', value: gradeCounts['GUNDAM FIX FIGURATION METAL COMPOSITE'], color: '#cbd5e1', onClick: () => { setGradeFilter('GUNDAM FIX FIGURATION METAL COMPOSITE'); setFilter('all'); } },
                 { label: '已擁有', value: statusCounts.owned, color: '#38bdf8', onClick: () => { setGradeFilter('all'); setFilter('owned'); } },
                 { label: '已完成', value: statusCounts.built, color: '#34d399', onClick: () => { setGradeFilter('all'); setFilter('built'); } },
                 { label: '山積', value: statusCounts.backlog, color: '#fb7185', onClick: () => { setGradeFilter('all'); setFilter('backlog'); } },
@@ -818,7 +839,7 @@ function App() {
 
             {/* Grade filter */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const).map((g) => (
+              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂', '超合金', 'GUNDAM FIX FIGURATION METAL COMPOSITE'] as const).map((g) => (
                 <button
                   key={g}
                   onClick={() => setGradeFilter(g)}

@@ -15,7 +15,20 @@ export interface Kit {
   year: number;
   priceYen: number;
   tags: string[];
-  grade: 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD' | '超合金魂' | string;
+  grade:
+    | 'MG'
+    | 'MGEX'
+    | 'MGSD'
+    | 'RG'
+    | 'HG'
+    | 'RE/100'
+    | 'FM'
+    | 'FRS'
+    | 'METAL BUILD'
+    | '超合金魂'
+    | '超合金'
+    | 'GUNDAM FIX FIGURATION METAL COMPOSITE'
+    | string;
   brand?: string;
   releaseDate?: string;
   channel?: ReleaseChannel;

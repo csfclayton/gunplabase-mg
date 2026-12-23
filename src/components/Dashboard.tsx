@@ -3,8 +3,25 @@ import type { CollectionData, Kit, ReleaseChannel } from '../types';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from '../data/releaseChannel';
 import { SeriesLogo } from './Badges';
 
-const GRADES_ORDER = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const;
-const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
+const GRADES_ORDER = [
+  'MG',
+  'MGEX',
+  'MGSD',
+  'RG',
+  'HG',
+  'RE/100',
+  'FM',
+  'FRS',
+  'METAL BUILD',
+  '超合金魂',
+  '超合金',
+  'GUNDAM FIX FIGURATION METAL COMPOSITE',
+] as const;
+const isFinishedFigure = (grade: string) =>
+  grade === 'METAL BUILD' ||
+  grade === '超合金魂' ||
+  grade === '超合金' ||
+  grade === 'GUNDAM FIX FIGURATION METAL COMPOSITE';
 
 interface DashboardProps {
   kits: Kit[];

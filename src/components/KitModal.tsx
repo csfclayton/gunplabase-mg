@@ -5,8 +5,25 @@ import { toSeriesZh } from '../data/seriesMap';
 import { ChannelBadge, GradeBadge, SeriesLogo } from './Badges';
 import { TrimmedImage } from './TrimmedImage';
 
-const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const;
-const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
+const GRADES = [
+  'MG',
+  'MGEX',
+  'MGSD',
+  'RG',
+  'HG',
+  'RE/100',
+  'FM',
+  'FRS',
+  'METAL BUILD',
+  '超合金魂',
+  '超合金',
+  'GUNDAM FIX FIGURATION METAL COMPOSITE',
+] as const;
+const isFinishedFigure = (grade: string) =>
+  grade === 'METAL BUILD' ||
+  grade === '超合金魂' ||
+  grade === '超合金' ||
+  grade === 'GUNDAM FIX FIGURATION METAL COMPOSITE';
 
 const PURCHASE_PLACE_SUGGESTIONS = [
   '模型店',
