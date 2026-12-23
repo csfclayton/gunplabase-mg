@@ -39,7 +39,6 @@ type GradeFilter =
   | '超合金魂'
   | '超合金'
   | 'GUNDAM FIX FIGURATION METAL COMPOSITE';
-type ChannelFilter = 'all' | ReleaseChannel;
 const isFinishedFigure = (grade: string) =>
   grade === 'METAL BUILD' ||
   grade === '超合金魂' ||
