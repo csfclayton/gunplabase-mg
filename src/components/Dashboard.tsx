@@ -3,7 +3,8 @@ import type { CollectionData, Kit, ReleaseChannel } from '../types';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from '../data/releaseChannel';
 import { SeriesLogo } from './Badges';
 
-const GRADES_ORDER = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const;
+const GRADES_ORDER = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const;
+const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
 
 interface DashboardProps {
   kits: Kit[];
@@ -50,9 +51,10 @@ export function Dashboard({ kits, collection, onUpdateExchangeRate, onSelectKit 
     > = {};
 
     for (const kit of ownedKits) {
+      const finishedFig = isFinishedFigure(kit.grade);
       const isBuilt = builtSet.has(kit.id);
       if (isBuilt) builtCount++;
-      else backlogCount++;
+      else if (!finishedFig) backlogCount++;
 
       const price = collection.purchasePrices[kit.id];
       const currency = collection.purchaseCurrencies[kit.id] || 'HKD';
@@ -74,7 +76,7 @@ export function Dashboard({ kits, collection, onUpdateExchangeRate, onSelectKit 
       }
       gradeStats[kit.grade].owned++;
       if (isBuilt) gradeStats[kit.grade].built++;
-      else gradeStats[kit.grade].backlog++;
+      else if (!finishedFig) gradeStats[kit.grade].backlog++;
       gradeStats[kit.grade].spentHkdEq += hkdEq;
 
       const ch = getReleaseChannel(kit);

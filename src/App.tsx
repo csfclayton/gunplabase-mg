@@ -25,8 +25,9 @@ import { fetchNewKitsFromGunplaFyi } from './data/gunplaFyiSync';
 import './App.css';
 
 type FilterType = 'all' | 'owned' | 'built' | 'backlog' | 'wishlist';
-type GradeFilter = 'all' | 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD';
+type GradeFilter = 'all' | 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD' | '超合金魂';
 type ChannelFilter = 'all' | ReleaseChannel;
+const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
 type SortType = 'year-desc' | 'year-asc' | 'name' | 'price-desc';
 type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 type ViewTab = 'catalog' | 'dashboard';
@@ -430,6 +431,7 @@ function App() {
       FM: 0,
       FRS: 0,
       'METAL BUILD': 0,
+      '超合金魂': 0,
     };
     kits.forEach((k) => {
       if (c[k.grade] !== undefined) c[k.grade]++;
@@ -456,8 +458,10 @@ function App() {
     const builtSet = new Set(collection.built.filter((id) => validIds.has(id)));
     const wishlistSet = new Set(collection.wishlist.filter((id) => validIds.has(id)));
     let backlog = 0;
+    const kitById = new Map(kits.map((k) => [k.id, k]));
     ownedSet.forEach((id) => {
-      if (!builtSet.has(id)) backlog++;
+      const k = kitById.get(id);
+      if (k && !isFinishedFigure(k.grade) && !builtSet.has(id)) backlog++;
     });
     return {
       owned: ownedSet.size,
@@ -486,7 +490,9 @@ function App() {
       if (seriesFilter !== 'all' && (kit.seriesZh || kit.series) !== seriesFilter) return false;
       if (filter === 'owned') return collection.owned.includes(kit.id);
       if (filter === 'built') return collection.built.includes(kit.id);
-      if (filter === 'backlog') return collection.owned.includes(kit.id) && !collection.built.includes(kit.id);
+      if (filter === 'backlog') {
+        return !isFinishedFigure(kit.grade) && collection.owned.includes(kit.id) && !collection.built.includes(kit.id);
+      }
       if (filter === 'wishlist') return collection.wishlist.includes(kit.id);
       return true;
     });
@@ -742,6 +748,7 @@ function App() {
                 { label: 'FM', value: gradeCounts.FM, color: '#22d3ee', onClick: () => { setGradeFilter('FM'); setFilter('all'); } },
                 { label: 'FRS', value: gradeCounts.FRS, color: '#22d3ee', onClick: () => { setGradeFilter('FRS'); setFilter('all'); } },
                 { label: 'METAL BUILD', value: gradeCounts['METAL BUILD'], color: '#f59e0b', onClick: () => { setGradeFilter('METAL BUILD'); setFilter('all'); } },
+                { label: '超合金魂', value: gradeCounts['超合金魂'], color: '#ef4444', onClick: () => { setGradeFilter('超合金魂'); setFilter('all'); } },
                 { label: '已擁有', value: statusCounts.owned, color: '#38bdf8', onClick: () => { setGradeFilter('all'); setFilter('owned'); } },
                 { label: '已完成', value: statusCounts.built, color: '#34d399', onClick: () => { setGradeFilter('all'); setFilter('built'); } },
                 { label: '山積', value: statusCounts.backlog, color: '#fb7185', onClick: () => { setGradeFilter('all'); setFilter('backlog'); } },
@@ -811,7 +818,7 @@ function App() {
 
             {/* Grade filter */}
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const).map((g) => (
+              {(['all', 'MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const).map((g) => (
                 <button
                   key={g}
                   onClick={() => setGradeFilter(g)}
@@ -976,7 +983,8 @@ function App() {
               {visibleKits.map((kit) => {
                 const isOwned = collection.owned.includes(kit.id);
                 const isBuilt = collection.built.includes(kit.id);
-                const isBacklog = isOwned && !isBuilt;
+                const finishedFig = isFinishedFigure(kit.grade);
+                const isBacklog = !finishedFig && isOwned && !isBuilt;
                 const isWishlist = collection.wishlist.includes(kit.id);
                 const kitRating = collection.ratings[kit.id];
                 const boughtPrice = collection.purchasePrices[kit.id];
@@ -1093,7 +1101,9 @@ function App() {
                       )}
                       <div style={{ marginTop: 'auto', paddingTop: 4, display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
                         <button onClick={() => toggleStatus(kit.id, 'owned')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isOwned ? '#0891b2' : '#1e293b', color: isOwned ? 'white' : '#94a3b8' }}>{isOwned ? '✓' : '擁有'}</button>
-                        <button onClick={() => toggleStatus(kit.id, 'built')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isBuilt ? '#10b981' : '#1e293b', color: isBuilt ? 'white' : '#94a3b8' }}>{isBuilt ? '✓' : '完成'}</button>
+                        {!finishedFig && (
+                          <button onClick={() => toggleStatus(kit.id, 'built')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isBuilt ? '#10b981' : '#1e293b', color: isBuilt ? 'white' : '#94a3b8' }}>{isBuilt ? '✓' : '完成'}</button>
+                        )}
                         <button onClick={() => toggleStatus(kit.id, 'wishlist')} style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 500, background: isWishlist ? '#f59e0b' : '#1e293b', color: isWishlist ? 'white' : '#94a3b8' }}>{isWishlist ? '✓' : '想要'}</button>
                       </div>
                     </div>

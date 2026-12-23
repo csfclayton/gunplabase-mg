@@ -14,6 +14,7 @@ export const GRADE_LOGO: Record<string, string> = {
   FM: `${BASE}grades/fm.jpg`,
   FRS: `${BASE}grades/frs.jpg`,
   'METAL BUILD': `${BASE}grades/mb.jpg`,
+  '超合金魂': `${BASE}grades/chogokin.jpg`,
 };
 
 export const GRADE_LABEL: Record<string, string> = {
@@ -26,6 +27,7 @@ export const GRADE_LABEL: Record<string, string> = {
   FM: 'Full Mech',
   FRS: 'Figure-rise',
   'METAL BUILD': 'METAL BUILD',
+  '超合金魂': '超合金魂',
 };
 
 export function GradeBadge({ grade, height = 20 }: { grade: string; height?: number }) {

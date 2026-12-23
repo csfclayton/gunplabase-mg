@@ -2,7 +2,8 @@ import type { CollectionData, Kit, ReleaseChannel } from '../types';
 import { CHANNEL_META, RELEASE_CHANNELS, getReleaseChannel } from '../data/releaseChannel';
 import { TrimmedImage } from './TrimmedImage';
 
-const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const;
+const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const;
+const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
 
 const cellInputStyle: React.CSSProperties = {
   width: '100%',
@@ -51,7 +52,8 @@ export function KitTable({
             const isOwned = collection.owned.includes(kit.id);
             const isBuilt = collection.built.includes(kit.id);
             const isWishlist = collection.wishlist.includes(kit.id);
-            const isBacklog = isOwned && !isBuilt;
+            const finishedFig = isFinishedFigure(kit.grade);
+            const isBacklog = !finishedFig && isOwned && !isBuilt;
             const channel = getReleaseChannel(kit);
 
             return (
@@ -154,13 +156,15 @@ export function KitTable({
                     >
                       {isOwned ? '✓' : '擁有'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleStatus(kit.id, 'built')}
-                      style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 600, background: isBuilt ? '#10b981' : '#1e293b', color: isBuilt ? 'white' : '#94a3b8' }}
-                    >
-                      {isBuilt ? '✓' : '完成'}
-                    </button>
+                    {!finishedFig && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleStatus(kit.id, 'built')}
+                        style={{ flex: 1, padding: '4px 0', borderRadius: 5, border: 'none', cursor: 'pointer', fontSize: 10, fontWeight: 600, background: isBuilt ? '#10b981' : '#1e293b', color: isBuilt ? 'white' : '#94a3b8' }}
+                      >
+                        {isBuilt ? '✓' : '完成'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onToggleStatus(kit.id, 'wishlist')}

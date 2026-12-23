@@ -15,7 +15,7 @@ export interface Kit {
   year: number;
   priceYen: number;
   tags: string[];
-  grade: 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD' | string;
+  grade: 'MG' | 'MGEX' | 'MGSD' | 'RG' | 'HG' | 'RE/100' | 'FM' | 'FRS' | 'METAL BUILD' | '超合金魂' | string;
   brand?: string;
   releaseDate?: string;
   channel?: ReleaseChannel;

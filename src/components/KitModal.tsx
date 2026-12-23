@@ -5,7 +5,8 @@ import { toSeriesZh } from '../data/seriesMap';
 import { ChannelBadge, GradeBadge, SeriesLogo } from './Badges';
 import { TrimmedImage } from './TrimmedImage';
 
-const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD'] as const;
+const GRADES = ['MG', 'MGEX', 'MGSD', 'RG', 'HG', 'RE/100', 'FM', 'FRS', 'METAL BUILD', '超合金魂'] as const;
+const isFinishedFigure = (grade: string) => grade === 'METAL BUILD' || grade === '超合金魂';
 
 const PURCHASE_PLACE_SUGGESTIONS = [
   '模型店',
@@ -108,7 +109,8 @@ export function KitModal({
   const isOwned = collection.owned.includes(kit.id);
   const isBuilt = collection.built.includes(kit.id);
   const isWishlist = collection.wishlist.includes(kit.id);
-  const isBacklog = isOwned && !isBuilt;
+  const finishedFig = isFinishedFigure(kit.grade);
+  const isBacklog = !finishedFig && isOwned && !isBuilt;
 
   const handleSavePersonal = async () => {
     const parsedPrice = purchasePrice.trim() === '' ? null : Number(purchasePrice);
@@ -420,23 +422,25 @@ export function KitModal({
               >
                 {isOwned ? '✓ 已擁有' : '擁有'}
               </button>
-              <button
-                type="button"
-                onClick={() => onToggleStatus(kit.id, 'built')}
-                style={{
-                  flex: 1,
-                  padding: 10,
-                  borderRadius: 8,
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  background: isBuilt ? '#10b981' : '#1e293b',
-                  color: isBuilt ? 'white' : '#94a3b8',
-                }}
-              >
-                {isBuilt ? '✓ 已完成' : '完成'}
-              </button>
+              {!finishedFig && (
+                <button
+                  type="button"
+                  onClick={() => onToggleStatus(kit.id, 'built')}
+                  style={{
+                    flex: 1,
+                    padding: 10,
+                    borderRadius: 8,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    background: isBuilt ? '#10b981' : '#1e293b',
+                    color: isBuilt ? 'white' : '#94a3b8',
+                  }}
+                >
+                  {isBuilt ? '✓ 已完成' : '完成'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onToggleStatus(kit.id, 'wishlist')}
