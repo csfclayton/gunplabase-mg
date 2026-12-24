@@ -160,21 +160,26 @@ function App() {
   }, []);
 
   const kits = useMemo(() => {
-    const overriddenBase = baseKits.map((k) => {
-      const ov = collection.kitOverrides[k.id];
-      if (!ov) return k;
-      const merged: Kit = { ...k, ...ov };
-      if (!ov.channel) {
-        merged.channel = getReleaseChannel({ ...merged, channel: undefined });
-      }
-      return merged;
-    });
-    const custom = (collection.customKits || []).map((k) => ({
-      ...k,
-      channel: k.channel || getReleaseChannel(k),
-    }));
+    const hiddenSet = new Set(collection.hiddenKits || []);
+    const overriddenBase = baseKits
+      .filter((k) => !hiddenSet.has(k.id))
+      .map((k) => {
+        const ov = collection.kitOverrides[k.id];
+        if (!ov) return k;
+        const merged: Kit = { ...k, ...ov };
+        if (!ov.channel) {
+          merged.channel = getReleaseChannel({ ...merged, channel: undefined });
+        }
+        return merged;
+      });
+    const custom = (collection.customKits || [])
+      .filter((k) => !hiddenSet.has(k.id))
+      .map((k) => ({
+        ...k,
+        channel: k.channel || getReleaseChannel(k),
+      }));
     return [...custom, ...overriddenBase];
-  }, [baseKits, collection.kitOverrides, collection.customKits]);
+  }, [baseKits, collection.kitOverrides, collection.customKits, collection.hiddenKits]);
 
   const handleLogout = async () => {
     await logout();
@@ -427,6 +432,29 @@ function App() {
       return { ...prev, kitOverrides: nextOverrides };
     });
     if (base) setSelectedKit(base);
+  };
+
+  const handleDeleteOrHideKit = async (kitId: string) => {
+    await commitCollection((prev) => {
+      const isCustom = (prev.customKits || []).some((k) => k.id === kitId);
+      const customKits = isCustom
+        ? (prev.customKits || []).filter((k) => k.id !== kitId)
+        : prev.customKits;
+      const hiddenKits = isCustom
+        ? prev.hiddenKits
+        : Array.from(new Set([...(prev.hiddenKits || []), kitId]));
+      const kitOverrides = { ...prev.kitOverrides };
+      delete kitOverrides[kitId];
+      return {
+        ...prev,
+        customKits,
+        hiddenKits,
+        kitOverrides,
+        owned: prev.owned.filter((id) => id !== kitId),
+        built: prev.built.filter((id) => id !== kitId),
+        wishlist: prev.wishlist.filter((id) => id !== kitId),
+      };
+    });
   };
 
   const seriesList = useMemo(() => {
@@ -749,6 +777,7 @@ function App() {
           onSavePersonalRecord={handleSavePersonalRecord}
           onSaveKitParams={handleSaveKitParams}
           onResetKitParams={handleResetKitParams}
+          onDeleteOrHideKit={handleDeleteOrHideKit}
         />
       )}
 
@@ -1017,6 +1046,9 @@ function App() {
                 onToggleStatus={toggleStatus}
                 onQuickUpdateKit={(kit, patch) => {
                   void handleQuickUpdateKit(kit, patch);
+                }}
+                onDeleteOrHideKit={(kitId) => {
+                  void handleDeleteOrHideKit(kitId);
                 }}
               />
             ) : (

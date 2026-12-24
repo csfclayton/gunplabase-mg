@@ -76,6 +76,7 @@ interface KitModalProps {
   ) => Promise<void>;
   onSaveKitParams: (kitId: string, updated: Kit, isNewCustom: boolean) => Promise<void>;
   onResetKitParams: (kitId: string) => Promise<void>;
+  onDeleteOrHideKit: (kitId: string) => Promise<void>;
 }
 
 export function KitModal({
@@ -89,6 +90,7 @@ export function KitModal({
   onSavePersonalRecord,
   onSaveKitParams,
   onResetKitParams,
+  onDeleteOrHideKit,
 }: KitModalProps) {
   const [editingParams, setEditingParams] = useState(initialEditMode || isNewCustom);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -414,6 +416,18 @@ export function KitModal({
                   style={{ padding: '11px 14px', borderRadius: 8, border: '1px solid #ef4444', cursor: 'pointer', fontSize: 13, background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }}
                 >
                   重設預設
+                </button>
+              )}
+              {!isNewCustom && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onDeleteOrHideKit(kit.id);
+                    onClose();
+                  }}
+                  style={{ padding: '11px 14px', borderRadius: 8, border: '1px solid #dc2626', cursor: 'pointer', fontSize: 13, background: 'rgba(220,38,38,0.2)', color: '#fecaca' }}
+                >
+                  🗑 刪除／隱藏模型
                 </button>
               )}
             </div>

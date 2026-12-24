@@ -33,6 +33,7 @@ export function normalizeCollection(raw?: Partial<CollectionData> | null): Colle
     hasDecals: raw.hasDecals && typeof raw.hasDecals === 'object' ? { ...raw.hasDecals } : {},
     kitOverrides: raw.kitOverrides && typeof raw.kitOverrides === 'object' ? { ...raw.kitOverrides } : {},
     customKits: Array.isArray(raw.customKits) ? [...raw.customKits] : [],
+    hiddenKits: Array.isArray(raw.hiddenKits) ? Array.from(new Set(raw.hiddenKits)) : [],
     hkdPerRmb: typeof raw.hkdPerRmb === 'number' && raw.hkdPerRmb > 0 ? raw.hkdPerRmb : 1.08,
     updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   };
@@ -53,7 +54,8 @@ export function hasCollectionContent(data: CollectionData): boolean {
     Object.keys(data.purchaseCurrencies).length > 0 ||
     Object.keys(data.hasDecals).length > 0 ||
     Object.keys(data.kitOverrides).length > 0 ||
-    data.customKits.length > 0
+    data.customKits.length > 0 ||
+    data.hiddenKits.length > 0
   );
 }
 
@@ -131,6 +133,7 @@ export function mergeWithGuest(base: CollectionData, guest: CollectionData): Col
       ...base.customKits,
       ...guest.customKits.filter((gk) => !base.customKits.some((bk) => bk.id === gk.id)),
     ],
+    hiddenKits: unionIds(base.hiddenKits, guest.hiddenKits),
     hkdPerRmb: base.hkdPerRmb || guest.hkdPerRmb || 1.08,
     updatedAt: Math.max(base.updatedAt || 0, guest.updatedAt || 0, Date.now()),
   };

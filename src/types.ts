@@ -49,6 +49,7 @@ export interface CollectionData {
   hasDecals: Record<string, boolean>;
   kitOverrides: Record<string, Partial<Kit>>;
   customKits: Kit[];
+  hiddenKits: string[];
   hkdPerRmb: number;
   updatedAt?: number;
 }
@@ -68,6 +69,7 @@ export const emptyCollection = (): CollectionData => ({
   hasDecals: {},
   kitOverrides: {},
   customKits: [],
+  hiddenKits: [],
   hkdPerRmb: 1.08,
   updatedAt: 0,
 });

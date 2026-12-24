@@ -39,6 +39,7 @@ interface KitTableProps {
   onSelectKit: (kit: Kit) => void;
   onToggleStatus: (kitId: string, field: 'owned' | 'built' | 'wishlist') => void;
   onQuickUpdateKit: (kit: Kit, patch: Partial<Kit>) => void;
+  onDeleteOrHideKit: (kitId: string) => void;
 }
 
 export function KitTable({
@@ -47,6 +48,7 @@ export function KitTable({
   onSelectKit,
   onToggleStatus,
   onQuickUpdateKit,
+  onDeleteOrHideKit,
 }: KitTableProps) {
   return (
     <div style={{ overflowX: 'auto', border: '1px solid #1e293b', borderRadius: 12, background: 'rgba(15,23,42,0.75)' }}>
@@ -197,13 +199,23 @@ export function KitTable({
                   </div>
                 </td>
                 <td style={{ padding: '6px 8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectKit(kit)}
-                    style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #334155', background: '#1e293b', color: '#cbd5e1', cursor: 'pointer', fontSize: 11 }}
-                  >
-                    打開
-                  </button>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectKit(kit)}
+                      style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #334155', background: '#1e293b', color: '#cbd5e1', cursor: 'pointer', fontSize: 11 }}
+                    >
+                      打開
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteOrHideKit(kit.id)}
+                      title="刪除／隱藏模型"
+                      style={{ padding: '4px 7px', borderRadius: 6, border: '1px solid rgba(220,38,38,0.5)', background: 'rgba(220,38,38,0.18)', color: '#fca5a5', cursor: 'pointer', fontSize: 11 }}
+                    >
+                      🗑
+                    </button>
+                  </div>
                 </td>
               </tr>
             );
