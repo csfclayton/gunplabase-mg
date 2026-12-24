@@ -2,6 +2,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const KITS_PATH = path.resolve(import.meta.dirname, '..', 'src', 'data', 'kits.json');
+const TAMASHII_BRANDS = [
+  { brandCode: 'metal_build', grade: 'METAL BUILD', prefix: 'mb' },
+  { brandCode: 'chogokintamashii', grade: '超合金魂', prefix: 'soc' },
+  { brandCode: 'chogokin', grade: '超合金', prefix: 'cgk' },
+  { brandCode: 'gundam_fix_figuration_metal', grade: 'GUNDAM FIX FIGURATION METAL COMPOSITE', prefix: 'gffmc' },
+];
 const TARGET_BRANDS = new Set([
   'MG',
   'MGEX',
@@ -102,6 +108,65 @@ async function fetchGunplaFyiProducts() {
   return products;
 }
 
+function inferTamashiiChannel(item) {
+  const title = item.title || '';
+  if (/開催記念|TAMASHII NATION|イベント|STORE|EXPO|限定/i.test(title)) {
+    return 'other_limited';
+  }
+  if (item.category === 'web' || /魂ウェブ/i.test(title)) {
+    return 'pb';
+  }
+  return 'regular';
+}
+
+async function fetchTamashiiNewItems(existingIds) {
+  const added = [];
+  for (const { brandCode, grade, prefix } of TAMASHII_BRANDS) {
+    for (let page = 1; page <= 15; page++) {
+      const url = `https://tamashiiweb.com/api/site-item/search_item.php?brandCode%5B%5D=${encodeURIComponent(brandCode)}&per_page=100&current_page=${page}`;
+      const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } });
+      if (!res.ok) break;
+      const json = await res.json();
+      const list = json.data || [];
+      for (const item of list) {
+        const id = `${prefix}-${item.id}`;
+        if (existingIds.has(id)) continue;
+        existingIds.add(id);
+        const releaseDate = String(item.releaseMonth || '');
+        const yearMatch = releaseDate.match(/^(\d{4})/);
+        const year = yearMatch ? Number(yearMatch[1]) : 0;
+        const imgUrl = item.thumbnailImg
+          ? item.thumbnailImg.startsWith('http')
+            ? item.thumbnailImg
+            : `https://tamashiiweb.com${item.thumbnailImg}`
+          : '';
+        const title = (item.title || '').trim();
+        added.push({
+          id,
+          code: item.tamashiiWebId ? String(item.tamashiiWebId) : String(item.id),
+          nameEn: title,
+          nameZh: title,
+          nameJp: title,
+          imgSrc: imgUrl,
+          imgHigh: imgUrl,
+          series: '',
+          seriesZh: '',
+          year,
+          priceYen: Number(item.price) || 0,
+          tags: [grade],
+          grade,
+          brand: grade,
+          releaseDate,
+          channel: inferTamashiiChannel(item),
+        });
+      }
+      const lastPage = json.pagination?.lastPage || 1;
+      if (page >= lastPage) break;
+    }
+  }
+  return added;
+}
+
 async function main() {
   const existing = JSON.parse(await fs.readFile(KITS_PATH, 'utf8'));
   const existingIds = new Set(existing.map((k) => k.id));
@@ -141,14 +206,19 @@ async function main() {
     });
   }
 
-  if (added.length === 0) {
-    console.log('No new kits found on gunpla.fyi.');
+  const tamashiiAdded = await fetchTamashiiNewItems(existingIds);
+  const allAdded = [...added, ...tamashiiAdded];
+
+  if (allAdded.length === 0) {
+    console.log('No new kits found on gunpla.fyi or tamashiiweb.com.');
     return;
   }
 
-  const next = [...added, ...existing];
+  const next = [...allAdded, ...existing];
   await fs.writeFile(KITS_PATH, JSON.stringify(next));
-  console.log(`Added ${added.length} new kits from gunpla.fyi. Total: ${next.length}`);
+  console.log(
+    `Added ${added.length} from gunpla.fyi and ${tamashiiAdded.length} from tamashiiweb.com. Total: ${next.length}`,
+  );
 }
 
 main().catch((err) => {

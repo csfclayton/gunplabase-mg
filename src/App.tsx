@@ -256,13 +256,13 @@ function App() {
     try {
       const { added } = await fetchNewKitsFromGunplaFyi(kits);
       if (added.length === 0) {
-        setRemoteSyncMsg('已係最新，gunpla.fyi 暫無新模型');
+        setRemoteSyncMsg('gunpla.fyi 已係最新（METAL BUILD／超合金由逢星期日自動同步更新）');
       } else {
         await commitCollection((prev) => ({
           ...prev,
           customKits: [...added, ...(prev.customKits || [])],
         }));
-        setRemoteSyncMsg(`已新增 ${added.length} 套新模型`);
+        setRemoteSyncMsg(`已新增 ${added.length} 套 gunpla.fyi 新模型（魂系成品逢星期日自動同步）`);
       }
     } catch (err: unknown) {
       setRemoteSyncMsg(err instanceof Error ? err.message : '同步 gunpla.fyi 失敗');
