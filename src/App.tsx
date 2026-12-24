@@ -104,6 +104,7 @@ function App() {
   const [editMode, setEditMode] = useState(false);
   const [syncingRemote, setSyncingRemote] = useState(false);
   const [remoteSyncMsg, setRemoteSyncMsg] = useState('');
+  const [newlySyncedIds, setNewlySyncedIds] = useState<string[] | null>(null);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Exclude<FilterType, 'all'>[]>([]);
@@ -261,13 +262,17 @@ function App() {
     try {
       const { added } = await fetchNewKitsFromGunplaFyi(kits);
       if (added.length === 0) {
+        setNewlySyncedIds(null);
         setRemoteSyncMsg('gunpla.fyi 已係最新（METAL BUILD／超合金由逢星期日自動同步更新）');
       } else {
         await commitCollection((prev) => ({
           ...prev,
           customKits: [...added, ...(prev.customKits || [])],
         }));
-        setRemoteSyncMsg(`已新增 ${added.length} 套 gunpla.fyi 新模型（魂系成品逢星期日自動同步）`);
+        setNewlySyncedIds(added.map((k) => k.id));
+        setViewTab('catalog');
+        setVisibleCount((c) => Math.max(c, added.length));
+        setRemoteSyncMsg(`已新增 ${added.length} 套新模型，目前僅顯示本次新增項目`);
       }
     } catch (err: unknown) {
       setRemoteSyncMsg(err instanceof Error ? err.message : '同步 gunpla.fyi 失敗');
@@ -522,6 +527,9 @@ function App() {
 
   const filteredKits = useMemo(() => {
     let result = kits.filter((kit) => {
+      if (newlySyncedIds !== null && !newlySyncedIds.includes(kit.id)) {
+        return false;
+      }
       const q = search.toLowerCase();
       const matchSearch =
         !q ||
@@ -563,7 +571,7 @@ function App() {
     });
 
     return result;
-  }, [kits, search, filter, gradeFilter, channelFilter, seriesFilter, sort, collection]);
+  }, [kits, newlySyncedIds, search, filter, gradeFilter, channelFilter, seriesFilter, sort, collection]);
 
   const visibleKits = useMemo(
     () => filteredKits.slice(0, visibleCount),
@@ -717,8 +725,29 @@ function App() {
           </div>
         )}
         {remoteSyncMsg && (
-          <div style={{ background: 'rgba(8,145,178,0.18)', borderTop: '1px solid rgba(34,211,238,0.3)', padding: '5px 16px', fontSize: 12, color: '#a5f3fc', textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
+          <div style={{ background: 'rgba(8,145,178,0.18)', borderTop: '1px solid rgba(34,211,238,0.3)', padding: '6px 16px', fontSize: 12, color: '#a5f3fc', textAlign: 'center', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <span>{remoteSyncMsg}</span>
+            {newlySyncedIds !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNewlySyncedIds(null);
+                  setRemoteSyncMsg('');
+                }}
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: 6,
+                  border: '1px solid #22d3ee',
+                  background: 'rgba(6,182,212,0.2)',
+                  color: '#67e8f9',
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600,
+                }}
+              >
+                顯示全部模型
+              </button>
+            )}
             <button type="button" onClick={() => setRemoteSyncMsg('')} style={{ background: 'none', border: 'none', color: '#a5f3fc', cursor: 'pointer', fontSize: 14 }}>×</button>
           </div>
         )}
