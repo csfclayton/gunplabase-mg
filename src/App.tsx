@@ -118,6 +118,7 @@ function App() {
 
   const [selectedKit, setSelectedKit] = useState<Kit | null>(null);
   const [creatingCustomKit, setCreatingCustomKit] = useState<Kit | null>(null);
+  const [showHiddenModal, setShowHiddenModal] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -429,6 +430,27 @@ function App() {
     }
   };
 
+  const hiddenKitItems = useMemo(() => {
+    const hiddenSet = new Set(collection.hiddenKits || []);
+    if (hiddenSet.size === 0) return [];
+    return baseKits.filter((k) => hiddenSet.has(k.id));
+  }, [baseKits, collection.hiddenKits]);
+
+  const handleRestoreHiddenKit = async (kitId: string) => {
+    await commitCollection((prev) => ({
+      ...prev,
+      hiddenKits: (prev.hiddenKits || []).filter((id) => id !== kitId),
+    }));
+  };
+
+  const handleRestoreAllHidden = async () => {
+    await commitCollection((prev) => ({
+      ...prev,
+      hiddenKits: [],
+    }));
+    setShowHiddenModal(false);
+  };
+
   const handleResetKitParams = async (kitId: string) => {
     const base = baseKits.find((k) => k.id === kitId) || null;
     await commitCollection((prev) => {
@@ -691,6 +713,25 @@ function App() {
             >
               {syncingRemote ? '↻ 同步中...' : '↻ 同步新模型'}
             </button>
+
+            {(collection.hiddenKits || []).length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHiddenModal(true)}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(239,68,68,0.45)',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  background: 'rgba(239,68,68,0.14)',
+                  color: '#fca5a5',
+                }}
+              >
+                已隱藏 ({(collection.hiddenKits || []).length})
+              </button>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -785,6 +826,98 @@ function App() {
                 <>已有帳號？ <button type="button" onClick={() => setAuthMode('login')} style={{ background: 'none', border: 'none', color: '#22d3ee', cursor: 'pointer', fontSize: 13 }}>登入</button></>
               )}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Hidden Kits Modal */}
+      {showHiddenModal && (
+        <div
+          onClick={() => setShowHiddenModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.8)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 100,
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#0f172a',
+              border: '1px solid #1e293b',
+              borderRadius: 16,
+              padding: 20,
+              width: '100%',
+              maxWidth: 500,
+              maxHeight: '85vh',
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>
+                已隱藏模型（{hiddenKitItems.length}）
+              </h2>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {hiddenKitItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { void handleRestoreAllHidden(); }}
+                    style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid #22d3ee', background: 'rgba(6,182,212,0.18)', color: '#67e8f9', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                  >
+                    全部還原
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowHiddenModal(false)}
+                  style={{ background: 'transparent', border: 'none', color: '#94a3b8', fontSize: 22, cursor: 'pointer' }}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            {hiddenKitItems.length === 0 ? (
+              <p style={{ color: '#64748b', fontSize: 13 }}>目前沒有已隱藏的模型</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {hiddenKitItems.map((k) => (
+                  <div
+                    key={k.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      border: '1px solid #1e293b',
+                      background: 'rgba(30,41,59,0.5)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <p style={{ margin: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {k.nameZh || k.nameJp || k.nameEn}
+                      </p>
+                      <p style={{ margin: '2px 0 0', fontSize: 11, color: '#94a3b8' }}>
+                        {k.grade} · {k.id}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { void handleRestoreHiddenKit(k.id); }}
+                      style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid #10b981', background: 'rgba(16,185,129,0.18)', color: '#6ee7b7', cursor: 'pointer', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}
+                    >
+                      還原
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
