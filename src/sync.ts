@@ -32,7 +32,9 @@ export function normalizeCollection(raw?: Partial<CollectionData> | null): Colle
         : {},
     hasDecals: raw.hasDecals && typeof raw.hasDecals === 'object' ? { ...raw.hasDecals } : {},
     kitOverrides: raw.kitOverrides && typeof raw.kitOverrides === 'object' ? { ...raw.kitOverrides } : {},
-    customKits: Array.isArray(raw.customKits) ? [...raw.customKits] : [],
+    customKits: Array.isArray(raw.customKits)
+      ? Array.from(new Map(raw.customKits.map((k) => [k.id, k])).values())
+      : [],
     hiddenKits: Array.isArray(raw.hiddenKits) ? Array.from(new Set(raw.hiddenKits)) : [],
     hkdPerRmb: typeof raw.hkdPerRmb === 'number' && raw.hkdPerRmb > 0 ? raw.hkdPerRmb : 1.08,
     updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,

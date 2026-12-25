@@ -163,6 +163,7 @@ function App() {
 
   const kits = useMemo(() => {
     const hiddenSet = new Set(collection.hiddenKits || []);
+    const baseIds = new Set(baseKits.map((k) => k.id));
     const overriddenBase = baseKits
       .filter((k) => !hiddenSet.has(k.id))
       .map((k) => {
@@ -174,8 +175,13 @@ function App() {
         }
         return merged;
       });
+    const seenCustom = new Set<string>();
     const custom = (collection.customKits || [])
-      .filter((k) => !hiddenSet.has(k.id))
+      .filter((k) => {
+        if (hiddenSet.has(k.id) || baseIds.has(k.id) || seenCustom.has(k.id)) return false;
+        seenCustom.add(k.id);
+        return true;
+      })
       .map((k) => ({
         ...k,
         channel: k.channel || getReleaseChannel(k),
